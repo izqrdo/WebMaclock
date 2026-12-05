@@ -135,11 +135,16 @@
 .clock-face[data-palette="gray"] { background: conic-gradient(#000 0deg 90deg, #fff 90deg 180deg, #000 180deg 270deg, #fff 270deg 360deg) 0 0 / 2px 2px; }
 .clock-frame { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .clock-frame svg { display: block; }
-.clock-corner { position: absolute; top: 0; left: 0; fill: #000; }
-.clock-corner-right { left: auto; right: 0; transform: scaleX(-1); }
+.clock-corner { position: absolute; fill: #000; pointer-events: none; }
+.clock-corner[data-corner="top-left"] { top: 0; left: 0; }
+.clock-corner[data-corner="top-right"] { top: 0; right: 0; transform: scaleX(-1); }
+.clock-corner[data-corner="bottom-left"] { bottom: 0; left: 0; transform: scaleY(-1); }
+.clock-corner[data-corner="bottom-right"] { bottom: 0; right: 0; transform: scale(-1); }
 
 .clock-stage:focus { outline: none; }
-.clock-stage:focus-visible::after { content: ''; position: absolute; inset: 0; border: 2px solid #888; pointer-events: none; }
+@media not (display-mode: fullscreen) {
+  :root:not(:fullscreen) .clock-stage:focus-visible::after { content: ''; position: absolute; inset: 0; border: 2px solid #888; pointer-events: none; }
+}
 @media (hover: hover) and (pointer: fine) {
   .clock-stage[data-idle="true"], .clock-stage[data-idle="true"] :not(button) { cursor: none; }
 }

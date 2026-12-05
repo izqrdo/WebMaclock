@@ -141,10 +141,9 @@ export function ClockFace({ now, settings, happy, temperature }: {
     </svg>
   }
   return <div className="clock-face" data-testid="clock-face" data-palette={paint?.mode ?? 'light'}>
-    {!happy && <>
-      <svg className="clock-corner" width="8" height="8" aria-hidden="true"><path d={corner} /></svg>
-      <svg className="clock-corner clock-corner-right" width="8" height="8" aria-hidden="true"><path d={corner} /></svg>
-    </>}
+    {!happy && settings.roundedCorners && ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map(position =>
+      <svg key={position} className="clock-corner" data-corner={position} width="8" height="8" aria-hidden="true"><path d={corner} /></svg>
+    )}
     <div className="clock-frame" ref={frame}>{art}</div>
     {happy ? <span className="sr-only">Happy Mac</span> : text && now && <div className="sr-only">
       <time dateTime={now.toISOString()} data-testid="readable-time">{`${text.hour.trim()}:${text.minute}${settings.seconds ? `:${text.second}` : ''}${text.meridiem ? ` ${text.meridiem}` : ''}`}</time>

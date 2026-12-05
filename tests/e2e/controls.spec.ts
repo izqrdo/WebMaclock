@@ -113,6 +113,27 @@ test('F toggles Full Screen from the document state without persisting it', asyn
   expect(await page.evaluate(() => localStorage.getItem('webmaclock.settings'))).toBeNull()
 })
 
+test('inverted native fullscreen does not paint the clock stage focus border', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Native fullscreen is verified in Chromium; the fullscreen shortcut has separate cross-browser coverage.')
+  await page.goto('/')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  const stage = page.getByTestId('clock-stage')
+  const focusBorder = () => stage.evaluate(node => getComputedStyle(node, '::after').content)
+  const fullscreen = () => page.evaluate(() => document.fullscreenElement === document.documentElement)
+  await page.keyboard.press('Tab')
+  await expect(stage).toBeFocused()
+  await expect.poll(focusBorder).not.toBe('none')
+  await page.keyboard.press('i')
+  await expect(page.getByTestId('clock-face')).toHaveAttribute('data-palette', 'inverted')
+  await page.keyboard.press('f')
+  await expect.poll(fullscreen).toBe(true)
+  await expect(stage).toBeFocused()
+  await expect.poll(focusBorder).toBe('none')
+  await page.keyboard.press('f')
+  await expect.poll(fullscreen).toBe(false)
+  await expect.poll(focusBorder).not.toBe('none')
+})
+
 test.describe('touch long press', () => {
   test.use({ hasTouch: true, viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })
   test('touch long press opens the two-item menu without an Options button', async ({ page }) => {
@@ -214,6 +235,37 @@ test('dialog actions remain visible on a short viewport without scrolling first'
   await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
 })
 
+test('Rounded corners covers all four corners and only changes on Save', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 })
+  await page.goto('/')
+  const corners = page.locator('.clock-corner')
+  await expect(corners).toHaveCount(4)
+  await expect.poll(async () => (await Promise.all((await corners.all()).map(corner => corner.boundingBox())))
+    .map(box => box && [box.x, box.y, box.width, box.height])).toEqual([
+    [0, 0, 8, 8], [792, 0, 8, 8], [0, 592, 8, 8], [792, 592, 8, 8],
+  ])
+  let dialog = await openConfiguration(page)
+  const rounded = () => dialog.getByRole('checkbox', { name: 'Rounded corners' })
+  await expect(rounded()).toBeChecked()
+  await rounded().uncheck()
+  await expect(corners).toHaveCount(4)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(corners).toHaveCount(4)
+  dialog = await openConfiguration(page)
+  await expect(rounded()).toBeChecked()
+  await rounded().uncheck()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(corners).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  await expect(corners).toHaveCount(0)
+  dialog = await openConfiguration(page)
+  await expect(rounded()).not.toBeChecked()
+  await rounded().check()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(corners).toHaveCount(4)
+})
+
 test('Configuration applies scheduled shift to the face, but not the outer corners', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 })
   await page.clock.setFixedTime(new Date('2026-12-05T04:04:00Z'))
@@ -224,12 +276,12 @@ test('Configuration applies scheduled shift to the face, but not the outer corne
   await dialog.getByRole('button', { name: 'Save' }).click()
   const art = page.getByTestId('clock-svg').locator('g').first()
   await expect(art).toHaveAttribute('transform', 'scale(1) translate(0 0)')
-  const corners = await page.locator('.clock-corner').first().boundingBox()
+  const corners = await page.locator('.clock-corner').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
   await page.clock.setFixedTime(new Date('2026-12-05T04:05:00Z'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(art).toHaveAttribute('transform', 'scale(1) translate(4 3)')
   await expect(page.getByTestId('clock-face')).toHaveAttribute('data-palette', 'inverted')
-  expect(await page.locator('.clock-corner').first().boundingBox()).toEqual(corners)
+  expect(await page.locator('.clock-corner').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))).toEqual(corners)
 })
 
 test('live weather opts in, validates ZIP, replaces an in-flight reading, and preserves ZIP on disable', async ({ page }) => {

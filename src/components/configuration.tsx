@@ -126,6 +126,7 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
           <Check id="seconds" label="Show seconds" value={draft.seconds} onChange={value => change('seconds', value)} />
           <Check id="amber" label="Amber Type" value={draft.amber} onChange={value => change('amber', value)} />
           <Check id="happy" label="Happy Mac" value={face} onChange={setFace} />
+          <Check id="rounded-corners" label="Rounded corners" value={draft.roundedCorners} onChange={value => change('roundedCorners', value)} />
         </div>
         <div className="space-y-2"><Label htmlFor="flip">Flip colors</Label>
           <NativeSelect id="flip" value={String(draft.flip)} onChange={event => change('flip', Number(event.target.value) as Flip)}>
