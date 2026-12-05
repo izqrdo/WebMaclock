@@ -171,6 +171,26 @@ test('Configuration does not apply unsaved changes when browser writes fail', as
   await expect((await openConfiguration(page)).getByRole('checkbox', { name: 'Show seconds' })).not.toBeChecked()
 })
 
+test('dialog actions remain visible on a short viewport without scrolling first', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  const config = await openConfiguration(page)
+  const cancel = config.getByRole('button', { name: 'Cancel' })
+  const save = config.getByRole('button', { name: 'Save' })
+  await expect(cancel).toBeInViewport({ ratio: 1 })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  const a = await cancel.boundingBox(), b = await save.boundingBox()
+  if (!a || !b) throw Error('Missing dialog actions')
+  expect(a.x).toBeLessThan(b.x)
+  await cancel.click()
+  await page.getByTestId('clock-stage').click({ button: 'right', position: { x: 55, y: 80 } })
+  await page.getByRole('menuitem', { name: 'About WebMaclock' }).click()
+  const about = page.getByRole('dialog', { name: 'About WebMaclock' })
+  await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
+})
+
 test('Configuration applies scheduled shift to the face, but not the outer corners', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 })
   await page.clock.setFixedTime(new Date('2026-12-05T04:04:00Z'))
