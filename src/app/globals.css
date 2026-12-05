@@ -139,13 +139,9 @@
 .clock-corner-right { left: auto; right: 0; transform: scaleX(-1); }
 
 .clock-stage:focus { outline: none; }
-.clock-options { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); z-index: 2; min-width: 44px; min-height: 44px; }
+.clock-stage:focus-visible::after { content: ''; position: absolute; inset: 0; border: 2px solid #888; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
-  .clock-options:not(:focus-visible) { opacity: 0; pointer-events: none; }
   .clock-stage[data-idle="true"], .clock-stage[data-idle="true"] :not(button) { cursor: none; }
-}
-@media (any-pointer: coarse) {
-  .clock-options:not(:focus-visible) { opacity: 1; pointer-events: auto; }
 }
 .clock-notice { position: absolute; z-index: 2; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); translate: -50% 0; background: var(--card); color: var(--card-foreground); padding: 0.35rem 0.65rem; border-radius: 0.4rem; text-align: center; font-size: 0.875rem; }
 [data-slot="dialog-overlay"] { background: rgb(0 0 0 / 48%); backdrop-filter: blur(5px); }

@@ -4,11 +4,11 @@ import { DEFAULTS, readSettings, saveSettings, stepField, STORAGE_KEY } from '..
 it('settings defaults and round trip', () => {
   expect(DEFAULTS).toEqual({
     alarmEnabled: false, alarmHour: 0, alarmMinute: 0, sound: 'Simple Beep',
-    hour24: false, monthFirst: false, inverted: false, gray: false, seconds: false,
+    hour24: false, monthFirst: true, inverted: false, gray: false, seconds: false,
     flip: 0, live: false, zip: '', amber: false,
   })
   let stored = ''
-  const saved = { ...DEFAULTS, zip: '00901', live: true, amber: true, flip: 60 as const }
+  const saved = { ...DEFAULTS, zip: '00901', live: true, amber: true, flip: 60 as const, monthFirst: false }
   expect(saveSettings({ setItem: (key, value) => { expect(key).toBe(STORAGE_KEY); stored = value } }, saved)).toBe(true)
   expect(readSettings({ getItem: () => stored })).toEqual(saved)
   expect(stored).not.toContain('happy')

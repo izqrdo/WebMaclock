@@ -11,7 +11,7 @@ export const STORAGE_KEY = 'webmaclock.settings'
 export const ZIP_PATTERN = /^[0-9]{5}$/
 export const DEFAULTS: Settings = {
   alarmEnabled: false, alarmHour: 0, alarmMinute: 0, sound: 'Simple Beep',
-  hour24: false, monthFirst: false, inverted: false, gray: false, seconds: false,
+  hour24: false, monthFirst: true, inverted: false, gray: false, seconds: false,
   flip: 0, live: false, zip: '', amber: false,
 }
 

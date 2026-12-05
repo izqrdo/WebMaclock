@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Info, Menu, Settings2 } from 'lucide-react'
+import { Info, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -25,7 +25,6 @@ export function WebMaclock() {
   const [fullscreenUnavailable, setFullscreenUnavailable] = useState(false)
   const pendingDialog = useRef(false)
   const stage = useRef<HTMLElement>(null)
-  const options = useRef<HTMLButtonElement>(null)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
@@ -53,10 +52,12 @@ export function WebMaclock() {
   }, [])
 
   const showMenu = useCallback(() => {
-    const anchor = options.current?.getBoundingClientRect()
-    stage.current?.dispatchEvent(new MouseEvent('contextmenu', {
+    const face = stage.current
+    if (!face) return
+    const { left, top, width, height } = face.getBoundingClientRect()
+    face.dispatchEvent(new MouseEvent('contextmenu', {
       bubbles: true, cancelable: true, button: 2,
-      clientX: anchor?.left ?? 20, clientY: anchor?.bottom ?? 20,
+      clientX: left + width / 2, clientY: top + height / 2,
     }))
   }, [])
 
@@ -103,16 +104,13 @@ export function WebMaclock() {
   return <>
     <ContextMenu onOpenChange={value => { setMenu(value); awaken() }}>
       <ContextMenuTrigger asChild>
-        <main ref={stage} data-testid="clock-stage" className="clock-stage" tabIndex={-1}
+        <main ref={stage} data-testid="clock-stage" className="clock-stage" tabIndex={0}
+          aria-label="WebMaclock" aria-keyshortcuts="Shift+F10 ContextMenu"
           data-idle={idle && !panel && !menu} onClick={event => {
             if (alarm.ringing && !panel && !menu && event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest('button, a')) alarm.dismiss()
           }} onPointerMove={awaken}
           onPointerDown={() => { awaken(); setFullscreenUnavailable(false) }}>
           <WeatherFace now={prefs ? now : null} settings={prefs ?? DEFAULTS} happy={happy} />
-          <Button ref={options} type="button" className="clock-options" size="icon" variant="outline"
-            aria-label="Clock options" aria-haspopup="menu" aria-expanded={menu} onClick={showMenu}>
-            <Menu aria-hidden="true" />
-          </Button>
           {alarm.ringing && <div className="clock-notice flex max-w-[55%] flex-wrap items-center justify-center gap-2">
             <span role="alert">Alarm ringing.{!alarm.audioReady && <span> Sound is not enabled for this page.</span>}</span>
             <Button type="button" size="sm" onClick={alarm.dismiss}>Dismiss alarm</Button>
@@ -123,7 +121,7 @@ export function WebMaclock() {
       </ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={event => {
         event.preventDefault()
-        if (!pendingDialog.current) options.current?.focus({ preventScroll: true })
+        if (!pendingDialog.current) stage.current?.focus({ preventScroll: true })
       }}>
         <ContextMenuItem disabled={!prefsReady} onSelect={() => open('configuration')}><Settings2 aria-hidden="true" />Configuration</ContextMenuItem>
         <ContextMenuItem onSelect={() => open('about')}><Info aria-hidden="true" />About WebMaclock</ContextMenuItem>
@@ -131,7 +129,7 @@ export function WebMaclock() {
     </ContextMenu>
     <Dialog open={panel !== null} onOpenChange={value => { if (!value) setPanel(null) }}>
       {panel && <DialogContent showCloseButton={false} className="webmaclock-dialog"
-        onCloseAutoFocus={event => { event.preventDefault(); pendingDialog.current = false; options.current?.focus({ preventScroll: true }) }}>
+        onCloseAutoFocus={event => { event.preventDefault(); pendingDialog.current = false; stage.current?.focus({ preventScroll: true }) }}>
         <Card className="border-0 shadow-none">
           {panel === 'about' ? <About /> : prefs && <Configuration prefs={prefs} happy={happy} audioReady={alarm.audioReady}
             onPreview={alarm.preview} onSave={(next, nextHappy) => {

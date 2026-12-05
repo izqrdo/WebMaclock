@@ -13,12 +13,12 @@ it('clock measures visible date glyphs and their gaps in reference pixels', () =
 
 it('clock text matches midnight, noon, and the classic unpadded date', () => {
   expect(clockText(local(0, 5), DEFAULTS)).toEqual({
-    hour: '12', minute: '05', meridiem: 'AM', second: '00', blink: true, day: 'FRI', date: '4.12',
+    hour: '12', minute: '05', meridiem: 'AM', second: '00', blink: true, day: 'FRI', date: '12.4',
   })
   expect(clockText(local(12, 0, 1), DEFAULTS)).toMatchObject({ meridiem: 'PM', blink: false })
   expect(clockText(local(1, 0), DEFAULTS).hour).toBe(' 1')
-  expect(clockText(local(1, 0), { ...DEFAULTS, hour24: true, monthFirst: true }))
-    .toMatchObject({ hour: '01', meridiem: '', date: '12.4' })
+  expect(clockText(local(1, 0), { ...DEFAULTS, hour24: true, monthFirst: false }))
+    .toMatchObject({ hour: '01', meridiem: '', date: '4.12' })
 })
 
 it('clock palette layers amber and gray without breaking the exact shift sequence', () => {
@@ -40,8 +40,8 @@ it('clock geometry centers the layout, preserves pitches, and fits viewport extr
   expect(layout(512, 342, false)).toMatchObject({ scale: 1, pitch: 8, top: 99 })
   for (const [w, h] of [[320, 568], [1024, 180], [1920, 1080], [3440, 1440], [3840, 2160]]) {
     const l = layout(w, h, true)
-    expect((l.left + l.timeWidth / 2) * l.scale).toBeCloseTo(w / 2)
-    expect((l.top + 9 * l.pitch) * l.scale).toBeCloseTo(h / 2)
+    expect((l.left + l.timeWidth * l.timeScale / 2) * l.scale).toBeCloseTo(w / 2)
+    expect((l.top + 9 * l.pitch * l.timeScale) * l.scale).toBeCloseTo(h / 2)
     expect(l.width - 20 - 11 * l.pitch).toBeGreaterThan(20 + stringWidth('-130°F', l.pitch))
     expect(l.top).toBeGreaterThan(34 + 7 * l.pitch)
   }

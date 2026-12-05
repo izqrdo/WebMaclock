@@ -4,7 +4,7 @@ A full-screen-style pixel desk clock for modern browsers. WebMaclock is a native
 
 ## Use it
 
-Right-click the clock for **Configuration** and **About WebMaclock**. On touch, long-press or use the Options button. With a keyboard, Tab to Options or press Shift+F10. `I` inverts the display, `H` shows Happy Mac until reload, `G` toggles the gray pattern, and `A` switches to amber-on-black; press `A` again to return to the underlying palette. The clock fills the page by default. Press `F` to enter or exit browser **Full Screen** where supported. Full Screen is not saved across reloads. Save keeps settings in this browser and origin; Cancel, Escape, and clicking outside discard pending changes.
+Right-click or long-press the clock for **Configuration** and **About WebMaclock**. With a keyboard, press `Shift+F10` or the Context Menu key. `I` inverts the display, `H` shows a blinking Happy Mac until reload, `G` toggles the gray pattern, and `A` switches to amber-on-black; press `A` again to return to the underlying palette. The clock fills the page by default. Press `F` to enter or exit browser **Full Screen** where supported. Full Screen is not saved across reloads. The date defaults to `MM.DD`; saved date settings still apply. Save keeps settings in this browser and origin; Cancel, Escape, and clicking outside discard pending changes.
 
 The alarm follows your device’s local time. After opening or reloading, use **Preview / enable sound** and keep the tab open and device awake. Browsers can block sound until a user gesture and throttle or suspend parked tabs. Click the face or **Dismiss alarm** to stop it. Do not rely on WebMaclock as a wake-up or critical alarm.
 

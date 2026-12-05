@@ -24,13 +24,16 @@ export function palette(now: Date, settings: Pick<Settings, 'flip' | 'inverted' 
 }
 
 export function layout(w: number, h: number, meridiem: boolean) {
-  const compact = Math.min(1, Math.max(0, (w / h - 4 / 3) / (512 / 342 - 4 / 3)))
+  const aspect = w / h
+  const compact = Math.min(1, Math.max(0, (aspect - 4 / 3) / (512 / 342 - 4 / 3)))
   const scale = Math.min(w / (800 - 288 * compact), h / (600 - 258 * compact))
   const width = w / scale, height = h / scale
   const pitch = 10 - compact * 2, gap = 32 - compact * 8
   const timeWidth = 47 * pitch + 4 * gap + (meridiem ? pitch : 0)
-  return { scale, width, height, pitch, gap, timeWidth, left: (width - timeWidth) / 2,
-    top: (height - 18 * pitch) / 2 }
+  // Leave the classic compact face alone, then ease in extra space around the wide-screen time.
+  const timeScale = 1 - 0.16 * Math.min(1, Math.max(0, (aspect - 1.5) / (1.6 - 1.5)))
+  return { scale, width, height, pitch, gap, timeWidth, timeScale, left: (width - timeWidth * timeScale) / 2,
+    top: (height - 18 * pitch * timeScale) / 2 }
 }
 
 export const smallWidth = (character: string) => character === '.' ? 2 : ' °'.includes(character) ? 3 : 5
