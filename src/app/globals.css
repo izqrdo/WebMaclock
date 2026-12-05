@@ -136,6 +136,7 @@
 .clock-frame { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .clock-frame svg { display: block; }
 .clock-corner { position: absolute; fill: #000; pointer-events: none; }
+.clock-face:is([data-palette="inverted"], [data-palette="amber"]) .clock-corner { fill: #222; }
 .clock-corner[data-corner="top-left"] { top: 0; left: 0; }
 .clock-corner[data-corner="top-right"] { top: 0; right: 0; transform: scaleX(-1); }
 .clock-corner[data-corner="bottom-left"] { bottom: 0; left: 0; transform: scaleY(-1); }

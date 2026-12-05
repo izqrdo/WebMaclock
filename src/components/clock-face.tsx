@@ -141,7 +141,7 @@ export function ClockFace({ now, settings, happy, temperature }: {
     </svg>
   }
   return <div className="clock-face" data-testid="clock-face" data-palette={paint?.mode ?? 'light'}>
-    {!happy && settings.roundedCorners && ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map(position =>
+    {settings.roundedCorners && ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map(position =>
       <svg key={position} className="clock-corner" data-corner={position} width="8" height="8" aria-hidden="true"><path d={corner} /></svg>
     )}
     <div className="clock-frame" ref={frame}>{art}</div>

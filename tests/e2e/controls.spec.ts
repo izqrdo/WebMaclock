@@ -271,6 +271,42 @@ test('Rounded corners covers all four corners and only changes on Save', async (
   await expect(corners).toHaveCount(4)
 })
 
+test('saved rounded corners survive each palette in both clock and Happy Mac modes', async ({ page }) => {
+  await page.goto('/')
+  const face = page.getByTestId('clock-face')
+  const corners = face.locator('.clock-corner')
+  const happy = page.getByTestId('happy-slot')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  async function checkModes(enabled: boolean) {
+    for (const [palette, key] of [['light', null], ['inverted', 'i'], ['light', 'i'], ['gray', 'g'], ['amber', 'a'], ['gray', 'a'], ['light', 'g']] as const) {
+      if (key) await page.keyboard.press(key)
+      await expect(face).toHaveAttribute('data-palette', palette)
+      await expect(corners).toHaveCount(enabled ? 4 : 0)
+      await page.keyboard.press('h')
+      await expect(happy).toBeVisible()
+      await expect(corners).toHaveCount(enabled ? 4 : 0)
+      if (enabled) await expect(corners.first()).toHaveCSS('fill', palette === 'inverted' || palette === 'amber' ? 'rgb(34, 34, 34)' : 'rgb(0, 0, 0)')
+      await page.keyboard.press('h')
+      await expect(happy).toHaveCount(0)
+    }
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('webmaclock.settings') ?? '{}').data.roundedCorners)).toBe(enabled)
+  }
+
+  let dialog = await openConfiguration(page)
+  await dialog.getByRole('checkbox', { name: 'Rounded corners' }).uncheck()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.reload()
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  await checkModes(false)
+
+  dialog = await openConfiguration(page)
+  await dialog.getByRole('checkbox', { name: 'Rounded corners' }).check()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.reload()
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  await checkModes(true)
+})
+
 test('Configuration applies scheduled shift to the face, but not the outer corners', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 })
   await page.clock.setFixedTime(new Date('2026-12-05T04:04:00Z'))

@@ -4,7 +4,7 @@ A full-screen-style pixel desk clock for modern browsers. WebMaclock is a native
 
 ## Use it
 
-**Configuration → Display → Rounded corners** toggles the classic pixel cutouts at all four corners. They are enabled by default.
+**Configuration → Display → Rounded corners** toggles the classic pixel cutouts at all four corners, including in Happy Mac mode. The setting is on by default and stays in effect across palettes and reloads.
 
 Right-click or long-press the clock for **Configuration** and **About WebMaclock**. With a keyboard, press `Shift+F10` or the Context Menu key. `I` inverts the display, `H` shows a blinking Happy Mac until reload, `G` toggles the gray pattern, and `A` switches to amber-on-black; press `A` again to return to the underlying palette. The clock fills the page by default. Press `F` to enter or exit browser **Full Screen** where supported. Full Screen is not saved across reloads. The date defaults to `MM.DD`; saved date settings still apply. Save keeps settings in this browser and origin; Cancel, Escape, and clicking outside discard pending changes.
 
