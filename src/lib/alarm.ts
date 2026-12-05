@@ -15,12 +15,13 @@ export function alarmKey(now: Date, settings: Pick<Settings, 'alarmEnabled' | 'a
   }
 }
 
-export function createAudio() {
+export function createAudio(onReadyChange?: (ready: boolean) => void) {
   const context = new AudioContext()
   type Voice = { oscillator: OscillatorNode; gain: GainNode | null; stopped: boolean }
   const voices = new Set<Voice>()
   let closed = false
   let activation: Promise<boolean> | undefined
+  if (onReadyChange) context.onstatechange = () => onReadyChange(!closed && context.state === 'running')
 
   function dispose(voice: Voice) {
     if (!voices.delete(voice)) return
@@ -92,6 +93,7 @@ export function createAudio() {
     close() {
       if (closed) return
       closed = true
+      context.onstatechange = null
       stop()
       void context.close().catch(() => null)
     },

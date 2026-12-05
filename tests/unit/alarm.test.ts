@@ -30,6 +30,7 @@ type FakeGain = GainNode & { gain: GainNode['gain'] & {
 class FakeAudioContext {
   static last: FakeAudioContext
   state: AudioContextState = 'suspended'
+  onstatechange: (() => void) | null = null
   currentTime = 10
   destination = {} as AudioDestinationNode
   oscillators: FakeOscillator[] = []
@@ -83,6 +84,29 @@ it('returns false when resume stays pending past the unlock timeout', async () =
   await vi.advanceTimersByTimeAsync(1500)
   await expect(activation).resolves.toBe(false)
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('reports a late resume and later suspension, then detaches on close', async () => {
+  vi.useFakeTimers()
+  const ready = vi.fn()
+  const audio = createAudio(ready)
+  const context = FakeAudioContext.last
+  let resume!: () => void
+  context.resume.mockReturnValueOnce(new Promise<void>(done => { resume = done }))
+  const activation = audio.activate()
+  await vi.advanceTimersByTimeAsync(1500)
+  await expect(activation).resolves.toBe(false)
+  expect(audio.ready).toBe(false)
+  context.state = 'running'
+  context.onstatechange?.()
+  resume()
+  expect(audio.ready).toBe(true)
+  expect(ready).toHaveBeenLastCalledWith(true)
+  context.state = 'suspended'
+  context.onstatechange?.()
+  expect(ready).toHaveBeenLastCalledWith(false)
+  audio.close()
+  expect(context.onstatechange).toBeNull()
 })
 
 it('replay stops and disconnects old voices; stop is idempotent', async () => {

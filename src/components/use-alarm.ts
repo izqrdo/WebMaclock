@@ -21,9 +21,10 @@ export function useAlarm(now: Date | null, p: Settings | null) {
   async function preview(selection: Sound, allowActivation = true) {
     if (!allowActivation && !audio.current?.ready) return
     try {
-      const player = audio.current ??= createAudio()
+      const player = audio.current ??= createAudio(setAudioReady)
       const ready = player.ready || (allowActivation && await player.activate())
-      setAudioReady(ready)
+      if (audio.current !== player) return
+      setAudioReady(player.ready)
       if (ready) player.play(selection)
     } catch { setAudioReady(false) }
   }
@@ -44,8 +45,10 @@ export function useAlarm(now: Date | null, p: Settings | null) {
       if (active.current && second !== lastAudioSecond.current) {
         lastAudioSecond.current = second
         const player = audio.current
-        if (player && !player.ready) setAudioReady(false)
-        if (player?.ready) player.play(sound)
+        if (player?.ready) {
+          try { player.play(sound); setAudioReady(true) }
+          catch { setAudioReady(false) }
+        }
       }
     }, 0)
     return () => clearTimeout(job)
