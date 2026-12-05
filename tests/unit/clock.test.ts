@@ -4,6 +4,13 @@ import { DEFAULTS } from '../../src/lib/settings'
 
 const local = (h: number, m: number, s = 0) => new Date(2026, 11, 4, h, m, s)
 
+it('clock measures visible date glyphs and their gaps in reference pixels', () => {
+  expect(stringWidth('4.12', 10)).toBe(200)
+  expect(stringWidth('4.12', 8)).toBe(160)
+  expect(stringWidth('FRI', 10)).toBe(170)
+  expect(stringWidth('', 10)).toBe(0)
+})
+
 it('clock text matches midnight, noon, and the classic unpadded date', () => {
   expect(clockText(local(0, 5), DEFAULTS)).toEqual({
     hour: '12', minute: '05', meridiem: 'AM', second: '00', blink: true, day: 'FRI', date: '4.12',
@@ -41,6 +48,6 @@ it('clock geometry centers the layout, preserves pitches, and fits viewport extr
 })
 
 it('small text width uses classic narrow punctuation and pitch scaling', () => {
-  expect(stringWidth('3.5 °F', 10)).toBe(23)
-  expect(stringWidth('3.5 °F', 5)).toBe(11.5)
+  expect(stringWidth('3.5 °F', 10)).toBe(280)
+  expect(stringWidth('3.5 °F', 5)).toBe(140)
 })

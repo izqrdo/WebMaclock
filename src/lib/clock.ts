@@ -35,5 +35,6 @@ export function layout(w: number, h: number, meridiem: boolean) {
 
 export const smallWidth = (character: string) => character === '.' ? 2 : ' °'.includes(character) ? 3 : 5
 export function stringWidth(value: string, pitch: number) {
-  return [...value].reduce((width, character) => width + smallWidth(character) * pitch / 10, 0)
+  if (!value) return 0
+  return ([...value].reduce((cells, character) => cells + smallWidth(character) + 1, 0) - 1) * pitch
 }

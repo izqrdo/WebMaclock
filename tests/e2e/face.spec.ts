@@ -24,6 +24,11 @@ for (const [width, height] of [[800, 600], [512, 342], [393, 852], [852, 393], [
     expect(br.x + br.width).toBeLessThan(f.x + f.width)
     expect(br.y + br.height).toBeLessThan(f.y + f.height)
     expect(bl.x + bl.width).toBeLessThan(br.x)
+    const ink = await date.locator('..').locator('path').boundingBox()
+    if (!ink) throw Error('missing date glyphs')
+    expect(ink.x).toBeGreaterThanOrEqual(br.x - 1)
+    expect(ink.x + ink.width).toBeLessThanOrEqual(br.x + br.width + 1)
+    expect(ink.x + ink.width).toBeLessThan(f.x + f.width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth && document.documentElement.scrollHeight === innerHeight)).toBe(true)
   })
 }
