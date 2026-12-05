@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 export async function openConfiguration(page: Page) {
   await page.getByTestId('clock-stage').click({ button: 'right', position: { x: 55, y: 80 } })
@@ -6,6 +6,11 @@ export async function openConfiguration(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Configuration' })
   await expect(dialog).toBeVisible()
   return dialog
+}
+
+async function chooseOption(page: Page, trigger: Locator, name: string) {
+  await trigger.click()
+  await page.getByRole('option', { name, exact: true }).click()
 }
 
 test('menu and About show exactly two icon actions and a dismissible modal', async ({ page }) => {
@@ -175,7 +180,7 @@ test('Configuration saves every display choice, discards Cancel and Escape, and 
   await dialog.getByRole('checkbox', { name: 'Gray background' }).check()
   await dialog.getByRole('checkbox', { name: 'Invert display' }).check()
   await dialog.getByRole('checkbox', { name: 'Amber Type' }).check()
-  await dialog.getByRole('combobox', { name: 'Flip colors' }).selectOption('5')
+  await chooseOption(page, dialog.getByRole('combobox', { name: 'Flip colors' }), '5 min')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId('seconds-slot')).toBeVisible()
   await expect(page.getByTestId('readable-time')).toHaveText('22:03:02')
@@ -187,7 +192,7 @@ test('Configuration saves every display choice, discards Cancel and Escape, and 
   await expect(dialog.getByRole('checkbox', { name: 'Gray background' })).toBeChecked()
   await expect(dialog.getByRole('checkbox', { name: 'Invert display' })).toBeChecked()
   await expect(dialog.getByRole('checkbox', { name: 'Amber Type' })).toBeChecked()
-  await expect(dialog.getByRole('combobox', { name: 'Flip colors' })).toHaveValue('5')
+  await expect(dialog.getByRole('combobox', { name: 'Flip colors' })).toHaveText('5 min')
   await dialog.getByRole('checkbox', { name: 'Happy Mac' }).check()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId('happy-slot')).toBeVisible()
@@ -272,7 +277,7 @@ test('Configuration applies scheduled shift to the face, but not the outer corne
   await page.goto('/')
   await expect(page.getByTestId('time-slot')).toBeVisible()
   const dialog = await openConfiguration(page)
-  await dialog.getByRole('combobox', { name: 'Flip colors' }).selectOption('5')
+  await chooseOption(page, dialog.getByRole('combobox', { name: 'Flip colors' }), '5 min')
   await dialog.getByRole('button', { name: 'Save' }).click()
   const art = page.getByTestId('clock-svg').locator('g').first()
   await expect(art).toHaveAttribute('transform', 'scale(1) translate(0 0)')
@@ -342,6 +347,40 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
   } finally { releaseOld() }
 })
 
+test('weather fields fit side by side and Select handles keyboard dismissal in Configuration', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 620 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const dialog = await openConfiguration(page)
+  const zip = dialog.getByRole('textbox', { name: 'Weather ZIP' })
+  const unit = dialog.getByRole('combobox', { name: 'Temperature unit' })
+  await expect(unit).toBeDisabled()
+  await dialog.getByRole('checkbox', { name: 'Live weather' }).check()
+  await expect(unit).toHaveAttribute('data-slot', 'select-trigger')
+  const [a, b] = await Promise.all([zip.boundingBox(), unit.boundingBox()])
+  if (!a || !b) throw Error('Missing weather fields')
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2)
+  expect(a.x + a.width).toBeLessThan(b.x)
+  expect(b.x + b.width).toBeLessThan(320)
+  const value = unit.locator('[data-slot="select-value"]')
+  expect(await value.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await unit.press('ArrowDown')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(page.getByRole('option')).toHaveText(['Fahrenheit (°F)', 'Celsius (°C)'])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await expect(unit).toBeFocused()
+  await expect(unit).toHaveText('Fahrenheit (°F)')
+  await unit.press('ArrowDown')
+  await expect(page.getByRole('option', { name: 'Fahrenheit (°F)' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('option', { name: 'Celsius (°C)' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(unit).toHaveText('Celsius (°C)')
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 })
+})
+
 test('live weather units persist and reformat the reading without another request', async ({ page }) => {
   const requests: string[] = []
   await page.route('https://api.open-meteo.com/**', async route => {
@@ -355,19 +394,19 @@ test('live weather units persist and reformat the reading without another reques
   let dialog = await openConfiguration(page)
   const unit = () => dialog.getByRole('combobox', { name: 'Temperature unit' })
   await expect(unit()).toBeDisabled()
-  await expect(unit()).toHaveValue('fahrenheit')
+  await expect(unit()).toHaveText('Fahrenheit (°F)')
   await dialog.getByRole('checkbox', { name: 'Live weather' }).check()
   await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
   await expect(dialog.getByText('San Juan, PR', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(reading).toHaveText('33°F')
   dialog = await openConfiguration(page)
-  await unit().selectOption({ label: 'Celsius (°C)' })
+  await chooseOption(page, unit(), 'Celsius (°C)')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(reading).toHaveText('33°F')
   dialog = await openConfiguration(page)
-  await expect(unit()).toHaveValue('fahrenheit')
-  await unit().selectOption('celsius')
+  await expect(unit()).toHaveText('Fahrenheit (°F)')
+  await chooseOption(page, unit(), 'Celsius (°C)')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(reading).toHaveText('0°C')
   expect(requests).toHaveLength(1)
@@ -375,7 +414,7 @@ test('live weather units persist and reformat the reading without another reques
   await page.reload()
   await expect(reading).toHaveText('0°C')
   dialog = await openConfiguration(page)
-  await expect(unit()).toHaveValue('celsius')
+  await expect(unit()).toHaveText('Celsius (°C)')
   await dialog.getByRole('checkbox', { name: 'Live weather' }).uncheck()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(reading).toHaveText('20.5°C')
@@ -383,7 +422,7 @@ test('live weather units persist and reformat the reading without another reques
   await expect(reading).toHaveText('20.5°C')
   dialog = await openConfiguration(page)
   await expect(unit()).toBeDisabled()
-  await expect(unit()).toHaveValue('celsius')
+  await expect(unit()).toHaveText('Celsius (°C)')
   expect(requests).toHaveLength(2)
 })
 
@@ -426,13 +465,13 @@ test('alarm rings visibly once per matching minute, persists settings, and dismi
   await expect(dialog.getByRole('alert')).toHaveText('Enter an hour from 00 to 23.')
   await dialog.getByRole('textbox', { name: 'Alarm hour' }).fill('08')
   await dialog.getByRole('textbox', { name: 'Alarm minute' }).fill('05')
-  await dialog.getByRole('combobox', { name: 'Alarm sound' }).selectOption('Staccato')
+  await chooseOption(page, dialog.getByRole('combobox', { name: 'Alarm sound' }), 'Staccato')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId('bell-slot')).toBeVisible()
   await page.reload()
   await expect(page.getByTestId('bell-slot')).toBeVisible()
   dialog = await openConfiguration(page)
-  await expect(dialog.getByRole('combobox', { name: 'Alarm sound' })).toHaveValue('Staccato')
+  await expect(dialog.getByRole('combobox', { name: 'Alarm sound' })).toHaveText('Staccato')
   await expect(dialog.getByRole('button', { name: 'Preview / enable sound' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await page.clock.setFixedTime(new Date('2026-12-05T12:05:02Z'))

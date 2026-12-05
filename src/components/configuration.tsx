@@ -6,9 +6,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { DialogClose, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type Settings, type Sound, type Flip } from '@/lib/settings'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type Settings, type Sound } from '@/lib/settings'
 import { lookupZip } from '@/lib/zip'
 
 function Check({ id, label, value, onChange }: { id: string; label: string; value: boolean; onChange: (value: boolean) => void }) {
@@ -94,11 +94,15 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-2"><Label htmlFor="alarm-sound">Alarm sound</Label>
-            <NativeSelect id="alarm-sound" value={draft.sound} onChange={event => {
-              const sound = event.target.value as Sound
+            <Select value={draft.sound} onValueChange={value => {
+              const sound = SOUNDS.find(option => option === value)
+              if (!sound) return
               change('sound', sound)
               onPreview(sound, false)
-            }}>{SOUNDS.map(sound => <NativeSelectOption key={sound} value={sound}>{sound}</NativeSelectOption>)}</NativeSelect>
+            }}>
+              <SelectTrigger id="alarm-sound" className="min-w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>{SOUNDS.map(sound => <SelectItem key={sound} value={sound}>{sound}</SelectItem>)}</SelectContent>
+            </Select>
           </div>
           <Button type="button" variant="outline" onClick={() => onPreview(draft.sound)}>Preview / enable sound</Button>
         </div>
@@ -129,26 +133,36 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
           <Check id="rounded-corners" label="Rounded corners" value={draft.roundedCorners} onChange={value => change('roundedCorners', value)} />
         </div>
         <div className="space-y-2"><Label htmlFor="flip">Flip colors</Label>
-          <NativeSelect id="flip" value={String(draft.flip)} onChange={event => change('flip', Number(event.target.value) as Flip)}>
-            {FLIPS.map(value => <NativeSelectOption key={value} value={String(value)}>{value ? `${value} min` : 'Never'}</NativeSelectOption>)}
-          </NativeSelect>
+          <Select value={String(draft.flip)} onValueChange={value => {
+            const minutes = FLIPS.find(option => String(option) === value)
+            if (minutes !== undefined) change('flip', minutes)
+          }}>
+            <SelectTrigger id="flip" className="min-w-36"><SelectValue /></SelectTrigger>
+            <SelectContent>{FLIPS.map(value => <SelectItem key={value} value={String(value)}>{value ? `${value} min` : 'Never'}</SelectItem>)}</SelectContent>
+          </Select>
         </div>
       </fieldset>
       <fieldset className="space-y-3 border-t pt-2">
         <legend className="pr-2 font-semibold">Weather</legend>
         <Check id="weather-live" label="Live weather" value={live} onChange={value => { setPreview(null); change('live', value) }} />
-        <div className="space-y-2"><Label htmlFor="weather-zip">Weather ZIP</Label>
-          <Input id="weather-zip" ref={zipRef} inputMode="numeric" autoComplete="postal-code" maxLength={5} disabled={!live} value={zip}
-            aria-describedby={failure?.field === 'zip' ? 'zip-preview config-error' : 'zip-preview'} aria-invalid={failure?.field === 'zip' || undefined}
-            onChange={event => { setPreview(null); change('zip', event.target.value) }} />
-          <p id="zip-preview" role="status" className="text-sm text-muted-foreground">{live ? checked?.label || zipMessage : 'Fixed 20.5°C. No weather requests.'}</p>
-        </div>
-        <div className="space-y-2"><Label htmlFor="temperature-unit">Temperature unit</Label>
-          <NativeSelect id="temperature-unit" disabled={!live} value={draft.temperatureUnit}
-            onChange={event => change('temperatureUnit', event.target.value === 'celsius' ? 'celsius' : 'fahrenheit')}>
-            <NativeSelectOption value="fahrenheit">Fahrenheit (°F)</NativeSelectOption>
-            <NativeSelectOption value="celsius">Celsius (°C)</NativeSelectOption>
-          </NativeSelect>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(9.5rem,1fr)] gap-x-3 gap-y-2">
+          <div className="min-w-0 space-y-2"><Label htmlFor="weather-zip">Weather ZIP</Label>
+            <Input id="weather-zip" ref={zipRef} inputMode="numeric" autoComplete="postal-code" maxLength={5} disabled={!live} value={zip}
+              aria-describedby={failure?.field === 'zip' ? 'zip-preview config-error' : 'zip-preview'} aria-invalid={failure?.field === 'zip' || undefined}
+              onChange={event => { setPreview(null); change('zip', event.target.value) }} />
+          </div>
+          <div className="min-w-0 space-y-2"><Label htmlFor="temperature-unit">Temperature unit</Label>
+            <Select disabled={!live} value={draft.temperatureUnit} onValueChange={value => {
+              if (live && (value === 'celsius' || value === 'fahrenheit')) change('temperatureUnit', value)
+            }}>
+              <SelectTrigger id="temperature-unit" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fahrenheit">Fahrenheit (°F)</SelectItem>
+                <SelectItem value="celsius">Celsius (°C)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <p id="zip-preview" role="status" className="col-span-2 text-sm text-muted-foreground">{live ? checked?.label || zipMessage : 'Fixed 20.5°C. No weather requests.'}</p>
         </div>
       </fieldset>
       {failure && <p id="config-error" role="alert" className="text-sm text-destructive">{failure.message}</p>}

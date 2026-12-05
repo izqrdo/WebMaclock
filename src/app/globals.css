@@ -155,5 +155,5 @@
 .webmaclock-dialog [data-slot="card-footer"] { position: sticky; bottom: 0; z-index: 1; background: var(--card); }
 .webmaclock-dialog :is([data-slot="checkbox"], [data-slot="radio-group-item"])[data-state="unchecked"] { border-color: var(--muted-foreground); }
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="dialog-content"], [data-slot="dialog-overlay"], [data-slot="context-menu-content"] { animation: none !important; }
+  [data-slot="dialog-content"], [data-slot="dialog-overlay"], [data-slot="context-menu-content"], [data-slot="select-content"] { animation: none !important; }
 }
