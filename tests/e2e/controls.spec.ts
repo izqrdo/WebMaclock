@@ -342,6 +342,51 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
   } finally { releaseOld() }
 })
 
+test('live weather units persist and reformat the reading without another request', async ({ page }) => {
+  const requests: string[] = []
+  await page.route('https://api.open-meteo.com/**', async route => {
+    requests.push(route.request().url())
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' },
+      json: { current: { temperature_2m: 32.8 }, current_units: { temperature_2m: '°F' } } })
+  })
+  await page.goto('/')
+  const reading = page.getByTestId('readable-temperature')
+  await expect(reading).toHaveText('20.5°C')
+  let dialog = await openConfiguration(page)
+  const unit = () => dialog.getByRole('combobox', { name: 'Temperature unit' })
+  await expect(unit()).toBeDisabled()
+  await expect(unit()).toHaveValue('fahrenheit')
+  await dialog.getByRole('checkbox', { name: 'Live weather' }).check()
+  await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
+  await expect(dialog.getByText('San Juan, PR', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(reading).toHaveText('33°F')
+  dialog = await openConfiguration(page)
+  await unit().selectOption({ label: 'Celsius (°C)' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(reading).toHaveText('33°F')
+  dialog = await openConfiguration(page)
+  await expect(unit()).toHaveValue('fahrenheit')
+  await unit().selectOption('celsius')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(reading).toHaveText('0°C')
+  expect(requests).toHaveLength(1)
+  expect(new URL(requests[0]).searchParams.get('temperature_unit')).toBe('fahrenheit')
+  await page.reload()
+  await expect(reading).toHaveText('0°C')
+  dialog = await openConfiguration(page)
+  await expect(unit()).toHaveValue('celsius')
+  await dialog.getByRole('checkbox', { name: 'Live weather' }).uncheck()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(reading).toHaveText('20.5°C')
+  await page.reload()
+  await expect(reading).toHaveText('20.5°C')
+  dialog = await openConfiguration(page)
+  await expect(unit()).toBeDisabled()
+  await expect(unit()).toHaveValue('celsius')
+  expect(requests).toHaveLength(2)
+})
+
 test('live weather drops the previous ZIP reading when the new ZIP request fails', async ({ page }) => {
   await page.route('https://api.open-meteo.com/**', async route => {
     const oldZip = new URL(route.request().url()).searchParams.get('latitude') === '18.4663'

@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type ComponentProps } from 'react'
 import { ZIP_PATTERN } from '@/lib/settings'
-import { watchWeather } from '@/lib/weather'
+import { formatTemperature, watchWeather } from '@/lib/weather'
 import { lookupZip } from '@/lib/zip'
 import { ClockFace } from './clock-face'
 
@@ -12,7 +12,7 @@ export function WeatherFace(props: Props) {
 }
 
 function Reading({ zip, face }: { zip: string | null; face: Props }) {
-  const [reading, setReading] = useState('--')
+  const [reading, setReading] = useState<number | null>(null)
   useEffect(() => {
     if (!zip || !ZIP_PATTERN.test(zip)) return
     const activeZip = zip
@@ -29,5 +29,7 @@ function Reading({ zip, face }: { zip: string | null; face: Props }) {
     resolveZip()
     return () => { controller.abort(); stop?.(); clearTimeout(retry) }
   }, [zip])
-  return <ClockFace {...face} temperature={zip === null ? '20.5°C' : reading} />
+  const temperature = zip === null ? '20.5°C'
+    : reading === null ? '--' : formatTemperature(reading, face.settings.temperatureUnit)
+  return <ClockFace {...face} temperature={temperature} />
 }

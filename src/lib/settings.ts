@@ -2,10 +2,12 @@ export const FLIPS = [0, 1, 5, 10, 30, 60] as const
 export const SOUNDS = ['Simple Beep', 'Staccato', 'Pulsar'] as const
 export type Flip = typeof FLIPS[number]
 export type Sound = typeof SOUNDS[number]
+export type TemperatureUnit = 'fahrenheit' | 'celsius'
 export type Settings = {
   alarmEnabled: boolean; alarmHour: number; alarmMinute: number; sound: Sound;
   hour24: boolean; monthFirst: boolean; inverted: boolean; gray: boolean;
   seconds: boolean; flip: Flip; live: boolean; zip: string; amber: boolean; roundedCorners: boolean;
+  temperatureUnit: TemperatureUnit;
 }
 export const STORAGE_KEY = 'webmaclock.settings'
 export const ZIP_PATTERN = /^[0-9]{5}$/
@@ -13,6 +15,7 @@ export const DEFAULTS: Settings = {
   alarmEnabled: false, alarmHour: 0, alarmMinute: 0, sound: 'Simple Beep',
   hour24: false, monthFirst: true, inverted: false, gray: false, seconds: false,
   flip: 0, live: false, zip: '', amber: false, roundedCorners: true,
+  temperatureUnit: 'fahrenheit',
 }
 
 export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
@@ -33,6 +36,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
     }
     result.sound = SOUNDS.find(s => s === value.sound) ?? DEFAULTS.sound
     result.flip = FLIPS.find(f => f === value.flip) ?? DEFAULTS.flip
+    if (value.temperatureUnit === 'celsius' || value.temperatureUnit === 'fahrenheit') result.temperatureUnit = value.temperatureUnit
     if (typeof value.zip === 'string' && ZIP_PATTERN.test(value.zip)) result.zip = value.zip
     return result
   } catch { return DEFAULTS }

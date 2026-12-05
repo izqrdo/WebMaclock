@@ -143,6 +143,13 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
             onChange={event => { setPreview(null); change('zip', event.target.value) }} />
           <p id="zip-preview" role="status" className="text-sm text-muted-foreground">{live ? checked?.label || zipMessage : 'Fixed 20.5°C. No weather requests.'}</p>
         </div>
+        <div className="space-y-2"><Label htmlFor="temperature-unit">Temperature unit</Label>
+          <NativeSelect id="temperature-unit" disabled={!live} value={draft.temperatureUnit}
+            onChange={event => change('temperatureUnit', event.target.value === 'celsius' ? 'celsius' : 'fahrenheit')}>
+            <NativeSelectOption value="fahrenheit">Fahrenheit (°F)</NativeSelectOption>
+            <NativeSelectOption value="celsius">Celsius (°C)</NativeSelectOption>
+          </NativeSelect>
+        </div>
       </fieldset>
       {failure && <p id="config-error" role="alert" className="text-sm text-destructive">{failure.message}</p>}
     </CardContent>
