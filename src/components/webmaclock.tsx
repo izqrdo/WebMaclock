@@ -2,12 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Info, Menu, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardFooter } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { DEFAULTS, readSettings, saveSettings, type Settings } from '@/lib/settings'
 import { About } from './about'
-import { ClockFace, useClock } from './clock-face'
+import { Configuration } from './configuration'
+import { useAlarm } from './use-alarm'
+import { WeatherFace } from './weather-face'
+import { useClock } from './clock-face'
 
 type Panel = 'configuration' | 'about'
 
@@ -64,6 +67,7 @@ export function WebMaclock() {
   }
 
   const prefsReady = prefs !== null
+  const alarm = useAlarm(now, prefs)
   useEffect(() => {
     async function toggleFullscreen() {
       try {
@@ -100,13 +104,19 @@ export function WebMaclock() {
     <ContextMenu onOpenChange={value => { setMenu(value); awaken() }}>
       <ContextMenuTrigger asChild>
         <main ref={stage} data-testid="clock-stage" className="clock-stage" tabIndex={-1}
-          data-idle={idle && !panel && !menu} onPointerMove={awaken}
+          data-idle={idle && !panel && !menu} onClick={event => {
+            if (alarm.ringing && !panel && !menu && event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest('button, a')) alarm.dismiss()
+          }} onPointerMove={awaken}
           onPointerDown={() => { awaken(); setFullscreenUnavailable(false) }}>
-          <ClockFace now={prefs ? now : null} settings={prefs ?? DEFAULTS} happy={happy} temperature="20.5°C" />
+          <WeatherFace now={prefs ? now : null} settings={prefs ?? DEFAULTS} happy={happy} />
           <Button ref={options} type="button" className="clock-options" size="icon" variant="outline"
             aria-label="Clock options" aria-haspopup="menu" aria-expanded={menu} onClick={showMenu}>
             <Menu aria-hidden="true" />
           </Button>
+          {alarm.ringing && <div className="clock-notice flex max-w-[55%] flex-wrap items-center justify-center gap-2">
+            <span role="alert">Alarm ringing.{!alarm.audioReady && <span> Sound is not enabled for this page.</span>}</span>
+            <Button type="button" size="sm" onClick={alarm.dismiss}>Dismiss alarm</Button>
+          </div>}
           {storageError && !panel && <span role="alert" className="clock-notice">Browser storage is unavailable. Changes were not saved.</span>}
           {fullscreenUnavailable && !storageError && !panel && <span role="status" className="clock-notice">Full Screen is unavailable in this browser or view.</span>}
         </main>
@@ -115,7 +125,7 @@ export function WebMaclock() {
         event.preventDefault()
         if (!pendingDialog.current) options.current?.focus({ preventScroll: true })
       }}>
-        <ContextMenuItem onSelect={() => open('configuration')}><Settings2 aria-hidden="true" />Configuration</ContextMenuItem>
+        <ContextMenuItem disabled={!prefsReady} onSelect={() => open('configuration')}><Settings2 aria-hidden="true" />Configuration</ContextMenuItem>
         <ContextMenuItem onSelect={() => open('about')}><Info aria-hidden="true" />About WebMaclock</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -123,10 +133,14 @@ export function WebMaclock() {
       {panel && <DialogContent showCloseButton={false} className="webmaclock-dialog"
         onCloseAutoFocus={event => { event.preventDefault(); pendingDialog.current = false; options.current?.focus({ preventScroll: true }) }}>
         <Card className="border-0 shadow-none">
-          {panel === 'about' ? <About /> : <>
-            <CardHeader><DialogTitle>Configuration</DialogTitle><DialogDescription>Clock preferences</DialogDescription></CardHeader>
-            <CardFooter><DialogClose asChild><Button>Close</Button></DialogClose></CardFooter>
-          </>}
+          {panel === 'about' ? <About /> : prefs && <Configuration prefs={prefs} happy={happy} audioReady={alarm.audioReady}
+            onPreview={alarm.preview} onSave={(next, nextHappy) => {
+              if (!commit(next)) return false
+              if (next.alarmEnabled !== prefs.alarmEnabled || next.alarmHour !== prefs.alarmHour || next.alarmMinute !== prefs.alarmMinute) alarm.dismiss()
+              setHappy(nextHappy)
+              setPanel(null)
+              return true
+            }} />}
         </Card>
       </DialogContent>}
     </Dialog>

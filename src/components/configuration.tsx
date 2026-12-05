@@ -1,0 +1,153 @@
+'use client'
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { Button } from '@/components/ui/button'
+import { CardHeader, CardContent, CardFooter } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DialogClose, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type Settings, type Sound, type Flip } from '@/lib/settings'
+import { lookupZip } from '@/lib/zip'
+
+function Check({ id, label, value, onChange }: { id: string; label: string; value: boolean; onChange: (value: boolean) => void }) {
+  return <div className="flex items-center gap-3"><Checkbox id={id} checked={value} onCheckedChange={state => onChange(state === true)} /><Label htmlFor={id}>{label}</Label></div>
+}
+
+function AlarmField({ name, limit, value, set, error, inputRef }: {
+  name: 'hour' | 'minute'; limit: 24 | 60; value: string; set: (value: string) => void;
+  error: boolean; inputRef: RefObject<HTMLInputElement | null>;
+}) {
+  const id = `alarm-${name}`
+  return <div className="space-y-2">
+    <Label htmlFor={id}>Alarm {name}</Label>
+    <div className="flex gap-1">
+      <Button type="button" variant="outline" size="icon" aria-label={`Decrease alarm ${name}`} onClick={() => set(stepField(value, -1, limit))}>−</Button>
+      <Input ref={inputRef} id={id} className="min-w-0 text-center tabular-nums" type="text" inputMode="numeric" maxLength={2}
+        value={value} onChange={event => set(event.target.value)} aria-invalid={error || undefined} aria-describedby={error ? 'config-error' : undefined}
+        onKeyDown={event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+          event.preventDefault()
+          set(stepField(value, event.key === 'ArrowUp' ? 1 : -1, limit))
+        }} />
+      <Button type="button" variant="outline" size="icon" aria-label={`Increase alarm ${name}`} onClick={() => set(stepField(value, 1, limit))}>+</Button>
+    </div>
+  </div>
+}
+
+type ZipPreview = { zip: string; kind: 'found' | 'unknown' | 'error'; label?: string }
+type Failure = { field: 'hour' | 'minute' | 'zip' | 'storage'; message: string }
+
+export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
+  prefs: Settings; happy: boolean; audioReady: boolean;
+  onPreview: (sound: Sound, allowActivation?: boolean) => void;
+  onSave: (prefs: Settings, happy: boolean) => boolean;
+}) {
+  const [draft, setDraft] = useState(prefs)
+  const [face, setFace] = useState(happy)
+  const [hour, setHour] = useState(pad(prefs.alarmHour))
+  const [minute, setMinute] = useState(pad(prefs.alarmMinute))
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [preview, setPreview] = useState<ZipPreview | null>(null)
+  const hourRef = useRef<HTMLInputElement>(null), minuteRef = useRef<HTMLInputElement>(null), zipRef = useRef<HTMLInputElement>(null)
+  const { live, zip } = draft
+  const checked = preview?.zip === zip ? preview : null
+
+  useEffect(() => {
+    if (!live || !ZIP_PATTERN.test(zip)) return
+    const controller = new AbortController()
+    void lookupZip(zip, controller.signal).then(place => {
+      if (!controller.signal.aborted) setPreview(place ? { zip, kind: 'found', label: place.label } : { zip, kind: 'unknown' })
+    }).catch(() => { if (!controller.signal.aborted) setPreview({ zip, kind: 'error' }) })
+    return () => controller.abort()
+  }, [live, zip])
+
+  function change<K extends keyof Settings>(key: K, value: Settings[K]) {
+    setDraft(previous => ({ ...previous, [key]: value }))
+    setFailure(null)
+  }
+  const zipMessage = !ZIP_PATTERN.test(zip) ? 'Enter a five-digit ZIP code.'
+    : checked?.kind === 'found' ? '' : checked?.kind === 'unknown' ? 'ZIP not found.'
+    : checked?.kind === 'error' ? 'ZIP data unavailable. Re-enter the ZIP to retry.' : 'Checking ZIP…'
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const h = readAlarmField(hour, 24), m = readAlarmField(minute, 60)
+    if (h === null) { setFailure({ field: 'hour', message: 'Enter an hour from 00 to 23.' }); hourRef.current?.focus(); return }
+    if (m === null) { setFailure({ field: 'minute', message: 'Enter a minute from 00 to 59.' }); minuteRef.current?.focus(); return }
+    if (live && checked?.kind !== 'found') { setFailure({ field: 'zip', message: zipMessage }); zipRef.current?.focus(); return }
+    if (!onSave({ ...draft, zip: live ? zip : prefs.zip, alarmHour: h, alarmMinute: m }, face)) {
+      setFailure({ field: 'storage', message: 'Browser storage is unavailable. Changes were not saved.' })
+    }
+  }
+
+  return <form onSubmit={submit} className="space-y-5">
+    <CardHeader><DialogTitle>Configuration</DialogTitle><DialogDescription>Clock, alarm and weather preferences.</DialogDescription></CardHeader>
+    <CardContent className="space-y-5">
+      <fieldset className="space-y-3">
+        <legend className="mb-3 font-semibold">Alarm</legend>
+        <Check id="alarm-enabled" label="Enable alarm" value={draft.alarmEnabled} onChange={value => change('alarmEnabled', value)} />
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          <AlarmField name="hour" limit={24} value={hour} set={value => { setHour(value); setFailure(null) }} error={failure?.field === 'hour'} inputRef={hourRef} />
+          <AlarmField name="minute" limit={60} value={minute} set={value => { setMinute(value); setFailure(null) }} error={failure?.field === 'minute'} inputRef={minuteRef} />
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-2"><Label htmlFor="alarm-sound">Alarm sound</Label>
+            <NativeSelect id="alarm-sound" value={draft.sound} onChange={event => {
+              const sound = event.target.value as Sound
+              change('sound', sound)
+              onPreview(sound, false)
+            }}>{SOUNDS.map(sound => <NativeSelectOption key={sound} value={sound}>{sound}</NativeSelectOption>)}</NativeSelect>
+          </div>
+          <Button type="button" variant="outline" onClick={() => onPreview(draft.sound)}>Preview / enable sound</Button>
+        </div>
+        <p role="status" className="text-sm text-muted-foreground">{audioReady ? 'Sound ready for this page.' : 'Use Preview once per page load to enable sound. Keep this tab open and the device awake.'}</p>
+      </fieldset>
+      <fieldset className="space-y-3 border-t pt-2">
+        <legend className="pr-2 font-semibold">Display</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-2"><p id="time-format" className="text-sm">Time format</p>
+            <RadioGroup aria-labelledby="time-format" className="grid-cols-2" value={draft.hour24 ? '24' : '12'} onValueChange={value => change('hour24', value === '24')}>
+              <div className="flex items-center gap-2"><RadioGroupItem id="fmt12" value="12" /><Label htmlFor="fmt12">12 Hour</Label></div>
+              <div className="flex items-center gap-2"><RadioGroupItem id="fmt24" value="24" /><Label htmlFor="fmt24">24 Hour</Label></div>
+            </RadioGroup>
+          </div>
+          <div className="space-y-2"><p id="date-order" className="text-sm">Date order</p>
+            <RadioGroup aria-labelledby="date-order" className="grid-cols-2" value={draft.monthFirst ? 'md' : 'dm'} onValueChange={value => change('monthFirst', value === 'md')}>
+              <div className="flex items-center gap-2"><RadioGroupItem id="dm" value="dm" /><Label htmlFor="dm">DD.MM</Label></div>
+              <div className="flex items-center gap-2"><RadioGroupItem id="md" value="md" /><Label htmlFor="md">MM.DD</Label></div>
+            </RadioGroup>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          <Check id="inverse" label="Invert display" value={draft.inverted} onChange={value => change('inverted', value)} />
+          <Check id="gray" label="Gray background" value={draft.gray} onChange={value => change('gray', value)} />
+          <Check id="seconds" label="Show seconds" value={draft.seconds} onChange={value => change('seconds', value)} />
+          <Check id="amber" label="Amber Type" value={draft.amber} onChange={value => change('amber', value)} />
+          <Check id="happy" label="Happy Mac" value={face} onChange={setFace} />
+        </div>
+        <div className="space-y-2"><Label htmlFor="flip">Flip colors</Label>
+          <NativeSelect id="flip" value={String(draft.flip)} onChange={event => change('flip', Number(event.target.value) as Flip)}>
+            {FLIPS.map(value => <NativeSelectOption key={value} value={String(value)}>{value ? `${value} min` : 'Never'}</NativeSelectOption>)}
+          </NativeSelect>
+        </div>
+      </fieldset>
+      <fieldset className="space-y-3 border-t pt-2">
+        <legend className="pr-2 font-semibold">Weather</legend>
+        <Check id="weather-live" label="Live weather" value={live} onChange={value => { setPreview(null); change('live', value) }} />
+        <div className="space-y-2"><Label htmlFor="weather-zip">Weather ZIP</Label>
+          <Input id="weather-zip" ref={zipRef} inputMode="numeric" autoComplete="postal-code" maxLength={5} disabled={!live} value={zip}
+            aria-describedby={failure?.field === 'zip' ? 'zip-preview config-error' : 'zip-preview'} aria-invalid={failure?.field === 'zip' || undefined}
+            onChange={event => { setPreview(null); change('zip', event.target.value) }} />
+          <p id="zip-preview" role="status" className="text-sm text-muted-foreground">{live ? checked?.label || zipMessage : 'Fixed 20.5°C. No weather requests.'}</p>
+        </div>
+      </fieldset>
+      {failure && <p id="config-error" role="alert" className="text-sm text-destructive">{failure.message}</p>}
+    </CardContent>
+    <CardFooter className="flex-row justify-between gap-3">
+      <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+      <Button type="submit">Save</Button>
+    </CardFooter>
+  </form>
+}
