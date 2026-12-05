@@ -1,6 +1,7 @@
 MIT License
 
 Copyright (c) 2026 Jose Izqrdo
+Copyright (c) 2026 Retro-Theory
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +20,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Third-party asset attribution
+
+The bitmap masks and 32×32 icon are derived from BigMaclock Plus by Retro-Theory:
+https://github.com/izqrdo/BigMaclock_Plus/tree/858a3a040b2ec9e3f5f3c41f057853d2cf3572fc
+
+The bundled ZIP data is from GeoNames and is licensed under CC BY 4.0; see
+public/zipdata/ATTRIBUTION.txt. Its embedded regeneration command describes the
+upstream BigMaclock Plus packer workflow; this web app distributes the packed
+data and attribution and does not run that command.

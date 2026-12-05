@@ -1,2 +1,53 @@
 # WebMaclock
-A Next.js web port of BigMaclock
+
+A full-screen-style pixel desk clock for modern browsers. WebMaclock is a native web port of [BigMaclock Plus](https://github.com/izqrdo/BigMaclock_Plus), the live-weather fork of [Retro-Theory’s original BigMaclock](https://github.com/retrotheory/BigMaclock).
+
+## Use it
+
+**Configuration → Display → Rounded corners** toggles the classic pixel cutouts at all four corners, including in Happy Mac mode. The setting is on by default and stays in effect across palettes and reloads.
+
+Right-click or long-press the clock for **Configuration** and **About WebMaclock**. With a keyboard, press `Shift+F10` or the Context Menu key. `I` inverts the display, `H` shows a blinking Happy Mac until reload, `G` toggles the gray pattern, and `A` switches to amber-on-black; press `A` again to return to the underlying palette. The clock fills the page by default. Press `F` to enter or exit browser **Full Screen** where supported. Full Screen is not saved across reloads. The date defaults to `MM.DD`; saved date settings still apply. Save keeps settings in this browser and origin; Cancel, Escape, and clicking outside discard pending changes.
+
+The alarm follows your device’s local time. After opening or reloading, use **Preview / enable sound** and keep the tab open and device awake. Browsers can block sound until a user gesture and throttle or suspend parked tabs. Click the face or **Dismiss alarm** to stop it. Do not rely on WebMaclock as a wake-up or critical alarm.
+
+Live Weather is off by default. `20.5°C` is decorative. To show modeled outdoor temperature, enable **Live weather** and save a recognized five-digit US or Puerto Rico ZIP code. In **Configuration → Weather**, the **Temperature unit** menu next to **Weather ZIP** lets you choose Fahrenheit (the default) or Celsius. The ZIP and settings stay in this browser; the browser sends approximate coordinates to Open-Meteo. No app-maintained API key or server-side weather proxy is required. Review [Open-Meteo’s attribution, licensing, and usage terms](https://open-meteo.com/en/terms) before enabling it on a hosted service; its free endpoint is non-commercial and rate-limited. `--` means there is no usable current reading. The app is not a PWA and is not guaranteed to load offline.
+
+## Develop and self-host
+
+Use Node.js 24 and npm. A standard non-commercial deployment needs no environment variables, account, or app-maintained API key.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`. The app is configured for a static export: `npm run build` writes the site to `out/`. On Vercel, import the repository root with the Next.js preset, use Node 24, and leave the Output Directory override unset. Or serve the contents of `out/` at the origin root with any static host. Do not use `next start` for the static export. To preview locally, bind the static server to loopback:
+
+```sh
+npm run build
+python3 -m http.server 3100 --bind 127.0.0.1 --directory out
+```
+
+Mounting under a URL subpath requires configuring asset and ZIP-data URLs consistently. See the [Next.js static export guide](https://nextjs.org/docs/app/guides/static-exports) and [Vercel build settings](https://vercel.com/docs/builds/configure-a-build).
+
+## Verify
+
+```sh
+npx playwright install chromium webkit
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
+PW_STATIC=1 npm run test:e2e
+```
+
+Static E2E needs Python 3 and port 3100 free. Linux may need browser system libraries. The [browser tests](tests/e2e/) mock weather requests; they do not verify live-provider availability or audible hardware playback. See [parity and asset provenance](docs/parity.md) for port differences, browser limits, and source credits.
+
+## Credits
+
+- [Retro-Theory](https://github.com/retrotheory) created the original clock face and Macintosh app.
+- [Jeff Geerling’s VCF Midwest video](https://www.youtube.com/watch?v=oW-Hp8-DAB0) introduced BigMaclock to iZQRDO; Jeff also contributed [seconds support and fixes](https://github.com/retrotheory/BigMaclock/pull/6).
+- [Wells Riley’s Macintosh Mini conversion](https://github.com/wr/macintosh-mini) inspired the Plus fork and desk-clock project. WebMaclock needs no hardware conversion.
+- [GeoNames](https://www.geonames.org/) supplies the bundled postal data ([CC BY 4.0 attribution](public/zipdata/ATTRIBUTION.txt)); [Open-Meteo](https://open-meteo.com/) supplies live weather.
+
+App code and derived original graphics retain their [MIT notices](LICENSE). Postal data is licensed separately as noted above.
