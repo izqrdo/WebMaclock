@@ -39,13 +39,13 @@ npm run build
 PW_STATIC=1 npm run test:e2e
 ```
 
-Static E2E needs Python 3 and port 3100 free. Linux may need browser system libraries. CI mocks weather requests; it does not verify live-provider availability or audible hardware playback. **Pending integration:** [browser E2E tests](tests/e2e/) are expected from the implementation lane; this docs/CI lane does not include them. See [parity and asset provenance](docs/parity.md) for port differences, browser limits, and source credits.
+Static E2E needs Python 3 and port 3100 free. Linux may need browser system libraries. The [browser tests](tests/e2e/) mock weather requests; they do not verify live-provider availability or audible hardware playback. See [parity and asset provenance](docs/parity.md) for port differences, browser limits, and source credits.
 
 ## Credits
 
 - [Retro-Theory](https://github.com/retrotheory) created the original clock face and Macintosh app.
 - [Jeff Geerling’s VCF Midwest video](https://www.youtube.com/watch?v=oW-Hp8-DAB0) introduced BigMaclock to Jose; Jeff also contributed [seconds support and fixes](https://github.com/retrotheory/BigMaclock/pull/6).
 - [Wells Riley’s Macintosh Mini conversion](https://github.com/wr/macintosh-mini) inspired the Plus fork and desk-clock project. WebMaclock needs no hardware conversion.
-- [GeoNames](https://www.geonames.org/) supplies the bundled postal data. Its attribution file at [`public/zipdata/ATTRIBUTION.txt`](public/zipdata/ATTRIBUTION.txt) is **pending integration** with the postal-data assets; [Open-Meteo](https://open-meteo.com/) supplies live weather.
+- [GeoNames](https://www.geonames.org/) supplies the bundled postal data ([CC BY 4.0 attribution](public/zipdata/ATTRIBUTION.txt)); [Open-Meteo](https://open-meteo.com/) supplies live weather.
 
-App code and derived original graphics retain their [MIT notices](LICENSE). Postal data is licensed separately as recorded in the pending attribution file.
+App code and derived original graphics retain their [MIT notices](LICENSE). Postal data is licensed separately as noted above.
