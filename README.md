@@ -44,7 +44,7 @@ Static E2E needs Python 3 and port 3100 free. Linux may need browser system libr
 ## Credits
 
 - [Retro-Theory](https://github.com/retrotheory) created the original clock face and Macintosh app.
-- [Jeff Geerling’s VCF Midwest video](https://www.youtube.com/watch?v=oW-Hp8-DAB0) introduced BigMaclock to Jose; Jeff also contributed [seconds support and fixes](https://github.com/retrotheory/BigMaclock/pull/6).
+- [Jeff Geerling’s VCF Midwest video](https://www.youtube.com/watch?v=oW-Hp8-DAB0) introduced BigMaclock to iZQRDO; Jeff also contributed [seconds support and fixes](https://github.com/retrotheory/BigMaclock/pull/6).
 - [Wells Riley’s Macintosh Mini conversion](https://github.com/wr/macintosh-mini) inspired the Plus fork and desk-clock project. WebMaclock needs no hardware conversion.
 - [GeoNames](https://www.geonames.org/) supplies the bundled postal data ([CC BY 4.0 attribution](public/zipdata/ATTRIBUTION.txt)); [Open-Meteo](https://open-meteo.com/) supplies live weather.
 
