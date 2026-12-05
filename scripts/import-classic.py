@@ -11,7 +11,7 @@ shapes = {
     'smallDegree': (1, 7, 5), 'smallDot': (1, 7, 5), 'smallDash': (1, 7, 5),
     'smallBell': (1, 7, 5), 'faceBitmap': (1, 24, 24),
 }
-lines = ['// Masks copied from BigMaclock Plus bitmaps.h; see LICENSE and docs/parity.md.']
+lines = ['// Masks copied from BigMaclock Plus bitmaps.h; see LICENSE for attribution.']
 for name, (rows, height, width) in shapes.items():
     match = re.search(r'\b' + name + r'\s*(?:\[[^\]]*\])+\s*=\s*\{(.*?)\};', header, re.S)
     assert match is not None, name
