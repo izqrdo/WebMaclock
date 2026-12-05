@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node -e \"require('node:fs').copyFileSync('LICENSE', 'out/LICENSE')\"",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit --incremental false --pretty false",
     "test:unit": "vitest run tests/unit",
