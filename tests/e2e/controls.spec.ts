@@ -9,6 +9,8 @@ export async function openConfiguration(page: Page) {
 }
 
 test('menu and About show exactly two icon actions and a dismissible modal', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.getByTestId('readable-time')).toBeAttached()
   await page.getByTestId('clock-stage').click({ button: 'right', position: { x: 55, y: 80 } })
@@ -18,7 +20,12 @@ test('menu and About show exactly two icon actions and a dismissible modal', asy
   const about = page.getByRole('dialog', { name: 'About WebMaclock' })
   await expect(about.locator('kbd')).toHaveText(['I', 'H', 'G', 'A', 'F'])
   const fullscreenRow = about.locator('dl > div').filter({ has: page.locator('kbd').filter({ hasText: /^F$/ }) })
-  await expect(fullscreenRow.locator('dd')).toHaveText('Full Screen')
+  const fullscreenLabel = fullscreenRow.locator('dd')
+  await expect(fullscreenLabel).toHaveText('Full Screen')
+  await expect.poll(() => fullscreenLabel.evaluate(el => {
+    const { x, y, height } = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(x + 2, y + height / 2))
+  })).toBe(true)
   await expect(about.getByRole('link', { name: 'WebMaclock on GitHub' })).toHaveAttribute('href', 'https://github.com/izqrdo/WebMaclock')
   await expect(about.getByRole('img', { name: 'BigMaclock Plus icon' })).toHaveJSProperty('complete', true)
   expect(await about.getByRole('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(32)

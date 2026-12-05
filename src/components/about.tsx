@@ -24,7 +24,7 @@ export function About() {
     </CardHeader>
     <CardContent className="space-y-3 text-sm">
       <p>Retro-Theory’s BigMaclock caught Jose’s eye in Jeff Geerling’s VCF Midwest video. Wells Riley’s Macintosh Mini conversion inspired Jose to put the clock back inside a converted Maclock and add live weather. WebMaclock brings that Plus edition to any modern browser, no vintage Mac required.</p>
-      <ul className="space-y-1" aria-label="Credits">
+      <ul className="grid gap-x-4 gap-y-1 min-[480px]:grid-cols-2" aria-label="Credits">
         {credits.map(([label, href]) => <li key={href}><a className="underline underline-offset-2" href={href} target="_blank" rel="noreferrer">{label}</a></li>)}
       </ul>
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2" aria-label="Clock keyboard shortcuts">
