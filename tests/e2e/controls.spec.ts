@@ -247,6 +247,30 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
   } finally { releaseOld() }
 })
 
+test('live weather drops the previous ZIP reading when the new ZIP request fails', async ({ page }) => {
+  await page.route('https://api.open-meteo.com/**', async route => {
+    const oldZip = new URL(route.request().url()).searchParams.get('latitude') === '18.4663'
+    await route.fulfill({ status: oldZip ? 200 : 503, headers: { 'access-control-allow-origin': '*' },
+      json: oldZip ? { current: { temperature_2m: 82 }, current_units: { temperature_2m: '°F' } } : { error: true } })
+  })
+  await page.goto('/')
+  const reading = page.getByTestId('readable-temperature')
+  await expect(reading).toHaveText('20.5°C')
+  let dialog = await openConfiguration(page)
+  await dialog.getByRole('checkbox', { name: 'Live weather' }).check()
+  await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
+  await expect(dialog.getByText('San Juan, PR', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(reading).toHaveText('82°F')
+  dialog = await openConfiguration(page)
+  await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('72641')
+  await expect(dialog.getByText('Jasper, AR', { exact: true })).toBeVisible()
+  const failure = page.waitForResponse(response => response.url().startsWith('https://api.open-meteo.com/') && response.status() === 503)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await failure
+  await expect(reading).toHaveText('--')
+})
+
 test('alarm rings visibly once per matching minute, persists settings, and dismisses', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T12:04:00Z'))
   await page.goto('/')
