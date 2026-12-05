@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { clockText, layout, palette, smallWidth, stringWidth } from '../lib/clock'
 import { colonBitmap, digits, faceBitmap, smallBell, smallDegree, smallDigits, smallDot, smallDash, smallLetters } from '../lib/glyphs'
-import { DEFAULTS, type Settings } from '../lib/settings'
+import type { Settings } from '../lib/settings'
 
 function pixels(rows: readonly number[], columns: number, pitch: number, x = 0, y = 0) {
   let d = ''
@@ -119,10 +119,4 @@ export function ClockFace({ now, settings, happy, temperature }: {
       {settings.alarmEnabled && <span> Alarm enabled.</span>}
     </div>}
   </div>
-}
-
-// Temporary composition for the first browser test; delete in Task 8.
-export function FaceDemo() {
-  const now = useClock()
-  return <main className="clock-stage"><ClockFace now={now} settings={DEFAULTS} happy={false} temperature="20.5°C" /></main>
 }
