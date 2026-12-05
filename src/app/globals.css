@@ -127,3 +127,13 @@
     @apply font-sans;
     }
 }
+
+.clock-stage { position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; isolation: isolate; user-select: none; }
+.clock-face { position: absolute; inset: 0; color: #000; background: #fff; }
+.clock-face[data-palette="inverted"] { color: #fff; background: #000; }
+.clock-face[data-palette="amber"] { color: #e89a23; background: #000; }
+.clock-face[data-palette="gray"] { background: conic-gradient(#000 0deg 90deg, #fff 90deg 180deg, #000 180deg 270deg, #fff 270deg 360deg) 0 0 / 2px 2px; }
+.clock-frame { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.clock-frame svg { display: block; }
+.clock-corner { position: absolute; top: 0; left: 0; fill: #000; }
+.clock-corner-right { left: auto; right: 0; transform: scaleX(-1); }

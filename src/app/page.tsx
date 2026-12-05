@@ -1,3 +1,2 @@
-export default function Page() {
-  return <main>WebMaclock</main>
-}
+import { FaceDemo } from '@/components/clock-face'
+export default function Page() { return <FaceDemo /> }
