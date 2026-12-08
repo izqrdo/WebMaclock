@@ -4,7 +4,7 @@ import { DEFAULTS, readSettings, saveSettings, stepField, STORAGE_KEY } from '..
 it('settings defaults and round trip', () => {
   expect(DEFAULTS).toEqual({
     alarmEnabled: false, alarmHour: 0, alarmMinute: 0, sound: 'Simple Beep',
-    hour24: false, monthFirst: true, inverted: false, gray: false, seconds: false,
+    hour24: false, monthFirst: true, inverted: false, gray: false,
     flip: 0, live: false, zip: '', amber: false, roundedCorners: true, temperatureUnit: 'fahrenheit',
     complications: { 'top-left': 'temperature', 'top-right': 'none', 'bottom-left': 'day', 'bottom-right': 'date' },
   })
@@ -12,6 +12,7 @@ it('settings defaults and round trip', () => {
   const saved = { ...DEFAULTS, complications: { 'top-left': 'none', 'top-right': 'weather', 'bottom-left': 'seconds', 'bottom-right': 'none' } as const, zip: '00901', live: true, amber: true, flip: 60 as const, monthFirst: false, roundedCorners: false, temperatureUnit: 'celsius' as const }
   expect(saveSettings({ setItem: (key, value) => { expect(key).toBe(STORAGE_KEY); stored = value } }, saved)).toBe(true)
   expect(readSettings({ getItem: () => stored })).toEqual(saved)
+  expect(stored).not.toContain('"seconds":')
   expect(stored).not.toContain('happy')
   expect(JSON.parse(stored)).toEqual({ v: 1, data: saved })
 })

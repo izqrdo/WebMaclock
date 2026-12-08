@@ -127,7 +127,9 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
           <Check id="inverse" label="Invert display" value={draft.inverted} onChange={value => change('inverted', value)} />
           <Check id="gray" label="Gray background" value={draft.gray} onChange={value => change('gray', value)} />
-          <Check id="seconds" label="Show seconds" value={draft.seconds} onChange={value => change('seconds', value)} />
+          <Check id="seconds" label="Show seconds" value={draft.complications['top-right'] === 'seconds'} onChange={value => {
+            change('complications', { ...draft.complications, 'top-right': value ? 'seconds' : 'none' })
+          }} />
           <Check id="amber" label="Amber Type" value={draft.amber} onChange={value => change('amber', value)} />
           <Check id="happy" label="Happy Mac" value={face} onChange={setFace} />
           <Check id="rounded-corners" label="Rounded corners" value={draft.roundedCorners} onChange={value => change('roundedCorners', value)} />

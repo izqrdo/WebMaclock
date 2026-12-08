@@ -10,7 +10,7 @@ export type Complication = typeof COMPLICATIONS[number]
 export type Settings = {
   alarmEnabled: boolean; alarmHour: number; alarmMinute: number; sound: Sound;
   hour24: boolean; monthFirst: boolean; inverted: boolean; gray: boolean;
-  seconds: boolean; flip: Flip; live: boolean; zip: string; amber: boolean; roundedCorners: boolean;
+  flip: Flip; live: boolean; zip: string; amber: boolean; roundedCorners: boolean;
   temperatureUnit: TemperatureUnit;
   complications: Record<Corner, Complication>;
 }
@@ -18,7 +18,7 @@ export const STORAGE_KEY = 'webmaclock.settings'
 export const ZIP_PATTERN = /^[0-9]{5}$/
 export const DEFAULTS: Settings = {
   alarmEnabled: false, alarmHour: 0, alarmMinute: 0, sound: 'Simple Beep',
-  hour24: false, monthFirst: true, inverted: false, gray: false, seconds: false,
+  hour24: false, monthFirst: true, inverted: false, gray: false,
   flip: 0, live: false, zip: '', amber: false, roundedCorners: true,
   temperatureUnit: 'fahrenheit',
   complications: { 'top-left': 'temperature', 'top-right': 'none', 'bottom-left': 'day', 'bottom-right': 'date' },
@@ -32,7 +32,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return DEFAULTS
     const value = data as Record<string, unknown>
     const result = { ...DEFAULTS }
-    for (const key of ['alarmEnabled', 'hour24', 'monthFirst', 'inverted', 'gray', 'seconds', 'live', 'amber', 'roundedCorners'] as const) {
+    for (const key of ['alarmEnabled', 'hour24', 'monthFirst', 'inverted', 'gray', 'live', 'amber', 'roundedCorners'] as const) {
       const flag = value[key]
       if (typeof flag === 'boolean') result[key] = flag
     }

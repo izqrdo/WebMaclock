@@ -5,7 +5,7 @@ import { formatTemperature, watchWeather, type WeatherReading } from '@/lib/weat
 import { lookupZip } from '@/lib/zip'
 import { ClockFace } from './clock-face'
 
-type Props = Omit<ComponentProps<typeof ClockFace>, 'temperature'>
+type Props = Omit<ComponentProps<typeof ClockFace>, 'temperature' | 'weather'>
 export function WeatherFace(props: Props) {
   const zip = props.settings.live ? props.settings.zip : null
   return <Reading key={zip ?? 'off'} zip={zip} face={props} />
@@ -31,5 +31,5 @@ function Reading({ zip, face }: { zip: string | null; face: Props }) {
   }, [zip])
   const temperature = zip === null ? '20.5°C'
     : reading === null ? '--' : formatTemperature(reading.fahrenheit, face.settings.temperatureUnit)
-  return <ClockFace {...face} temperature={temperature} />
+  return <ClockFace {...face} temperature={temperature} weather={reading?.condition ?? null} />
 }
