@@ -11,7 +11,7 @@ const credits = [
   ['BigMaclock Plus', 'iZQRDO', 'https://github.com/izqrdo/BigMaclock_Plus'],
   ['Web Port', 'WebMaclock on GitHub', 'https://github.com/izqrdo/WebMaclock'],
   ['Postal Data', 'GeoNames', 'https://www.geonames.org/'],
-  ['Live Weather', 'Open-Meteo', 'https://open-meteo.com/'],
+  ['Live Weather', 'wttr.in', 'https://wttr.in/'],
 ] as const
 const shortcuts = [['I', 'Invert screen'], ['H', 'Toggle Happy Mac'], ['G', 'Toggle gray background'], ['A', 'Toggle Amber Type'], ['F', 'Full Screen']] as const
 const intro = "Retro-Theory’s BigMaclock caught iZQRDO's eye in Jeff Geerling’s VCF Midwest video. He recently built a Macintosh Mini with Wells Riley’s conversion kit, this inspired iZQRDO to put the clock back inside his Macintosh Mini converted Maclock and add live weather. WebMaclock brings iZQRDO's BigMaclock Plus edition to any modern browser, no vintage Mac or emulation required."

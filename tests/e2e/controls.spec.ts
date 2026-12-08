@@ -30,7 +30,8 @@ test('menu and About show exactly two icon actions and a dismissible modal', asy
   const credits = about.getByRole('group', { name: 'Credits' })
   await expect(credits.getByRole('listitem').first()).toHaveText('Original BigMaclock - Retro-Theory')
   await expect(credits.getByRole('link', { name: 'Jeff Geerling' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=oW-Hp8-DAB0')
-  const lastCredit = credits.getByRole('link', { name: 'Open-Meteo' })
+  const lastCredit = credits.getByRole('link', { name: 'wttr.in' })
+  await expect(lastCredit).toHaveAttribute('href', 'https://wttr.in/')
   await expect.poll(() => lastCredit.evaluate(el => {
     const { x, y, height } = el.getBoundingClientRect()
     return el.contains(document.elementFromPoint(x + 2, y + height / 2))
