@@ -7,7 +7,8 @@ import { ClockFace } from './clock-face'
 
 type Props = Omit<ComponentProps<typeof ClockFace>, 'temperature' | 'weather'>
 export function WeatherFace(props: Props) {
-  const zip = props.settings.live ? props.settings.zip : null
+  const needed = Object.values(props.settings.complications).some(choice => choice === 'temperature' || choice === 'weather')
+  const zip = props.settings.live && needed ? props.settings.zip : null
   return <Reading key={zip ?? 'off'} zip={zip} face={props} />
 }
 
@@ -29,7 +30,7 @@ function Reading({ zip, face }: { zip: string | null; face: Props }) {
     resolveZip()
     return () => { controller.abort(); stop?.(); clearTimeout(retry) }
   }, [zip])
-  const temperature = zip === null ? '20.5°C'
+  const temperature = !face.settings.live ? '20.5°C'
     : reading === null ? '--' : formatTemperature(reading.fahrenheit, face.settings.temperatureUnit)
   return <ClockFace {...face} temperature={temperature} weather={reading?.condition ?? null} />
 }

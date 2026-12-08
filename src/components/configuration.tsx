@@ -189,7 +189,7 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
               </SelectContent>
             </Select>
           </div>
-          <p id="zip-preview" role="status" className="col-span-2 text-sm text-muted-foreground">{live ? checked?.label || zipMessage : 'Fixed 20.5°C. No weather requests.'}</p>
+          <p id="zip-preview" role="status" className="col-span-2 text-sm text-muted-foreground">{live ? checked?.label || zipMessage : 'Temperature shows a fixed 20.5°C. No weather requests.'}</p>
         </div>
       </fieldset>
       {failure && <p id="config-error" role="alert" className="text-sm text-destructive">{failure.message}</p>}

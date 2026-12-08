@@ -570,3 +570,75 @@ test('corner box supports keyboard, independent selections, Cancel and saved emp
   dialog = await openConfiguration(page)
   await expect(box().getByRole('combobox')).toHaveText(['-', '-', '-', '-'])
 })
+
+test('weather demand shares a reading across corners, stays blank until known, and stops polling when unused', async ({ page }) => {
+  let requests = 0
+  await page.clock.install()
+  await page.addInitScript(() => {
+    const original = window.fetch
+    window.fetch = (input, init) => {
+      if (String(input).startsWith('https://wttr.in/')) {
+        const data = document.documentElement.dataset
+        data.weatherFetches = String(Number(data.weatherFetches ?? '0') + 1)
+      }
+      return original.call(window, input, init)
+    }
+  })
+  await page.route(wttrRoute, route => {
+    ++requests
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' },
+      json: wttrJson(83, requests === 1 ? '999' : '176', '82', '31') })
+  })
+  await page.goto('/')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  let dialog = await openConfiguration(page)
+  await chooseOption(page, cornerPicker(dialog, 'Top right'), 'Weather')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  expect(requests).toBe(0)
+
+  dialog = await openConfiguration(page)
+  await dialog.getByRole('checkbox', { name: 'Live weather' }).check()
+  await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
+  await expect(dialog.getByText('San Juan, PR', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('readable-temperature')).toHaveText('83°F')
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  await expect(page.getByTestId('readable-weather')).toHaveCount(0)
+
+  dialog = await openConfiguration(page)
+  await chooseOption(page, cornerPicker(dialog, 'Bottom left'), 'Weather')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(requests).toBe(1)
+  await page.clock.fastForward(901000)
+  await expect(page.getByTestId('weather-slot')).toHaveCount(2)
+  await expect(page.getByTestId('readable-weather')).toHaveText('Weather: Rainy')
+  expect(requests).toBe(2)
+  const scene = page.getByTestId('clock-face')
+  await page.keyboard.press('a')
+  await expect(scene).toHaveAttribute('data-palette', 'amber')
+  await expect(page.getByTestId('weather-slot').first().locator('..').locator('path')).toHaveCSS('fill', 'rgb(232, 154, 35)')
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('happy-slot')).toBeVisible()
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  await expect(page.getByTestId('readable-weather')).toHaveCount(0)
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('weather-slot')).toHaveCount(2)
+  expect(requests).toBe(2)
+
+  dialog = await openConfiguration(page)
+  for (const corner of ['Top left', 'Top right', 'Bottom left']) await chooseOption(page, cornerPicker(dialog, corner), '-')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  await page.clock.fastForward(901000)
+  expect(await page.locator('html').getAttribute('data-weather-fetches')).toBe('2')
+  expect(requests).toBe(2)
+
+  dialog = await openConfiguration(page)
+  await expect(dialog.getByRole('checkbox', { name: 'Live weather' })).toBeChecked()
+  await chooseOption(page, cornerPicker(dialog, 'Bottom right'), 'Weather')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('readable-weather')).toHaveText('Weather: Rainy')
+  expect(requests).toBe(3)
+})
