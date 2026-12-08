@@ -78,3 +78,94 @@ test('Happy Mac blinks both eyes top-to-bottom and reopens in reverse', async ({
   await page.keyboard.press('h')
   await expect(page.getByTestId('happy-slot')).toHaveCount(0)
 })
+
+test('clock renders the chosen corners, duplicates and accessible text only in clock mode', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-05T02:03:02Z'))
+  await page.addInitScript(() => localStorage.setItem('webmaclock.settings', JSON.stringify({ v: 1, data: {
+    complications: { 'top-left': 'none', 'top-right': 'day', 'bottom-left': 'seconds', 'bottom-right': 'day' },
+  } })))
+  await page.goto('/')
+  const at = (position: string) => page.locator(`[data-complication-corner="${position}"]`)
+  await expect(at('top-right')).toHaveAttribute('data-testid', 'day-slot')
+  await expect(at('bottom-right')).toHaveAttribute('data-testid', 'day-slot')
+  await expect(at('bottom-left')).toHaveAttribute('data-testid', 'seconds-slot')
+  await expect(at('top-left')).toHaveCount(0)
+  await expect(page.getByTestId('readable-time')).toHaveText('10:03:02 PM')
+  await expect(page.getByTestId('readable-day')).toHaveText('FRI')
+  await expect(page.getByTestId('readable-temperature')).toHaveCount(0)
+  await expect(page.getByTestId('readable-date')).toHaveCount(0)
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('happy-slot')).toBeVisible()
+  await expect(page.locator('[data-complication-corner]')).toHaveCount(0)
+  await expect(page.getByTestId('readable-day')).toHaveCount(0)
+  await expect(page.getByTestId('readable-time')).toHaveCount(0)
+  await page.keyboard.press('h')
+  await expect(at('bottom-left')).toHaveAttribute('data-testid', 'seconds-slot')
+})
+
+test('clock reserves room for the bell and long pairs of pixel readouts', async ({ page }) => {
+  await page.setViewportSize({ width: 512, height: 342 })
+  await page.route('https://wttr.in/**', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { current_condition: [{ temp_F: '-130', weatherCode: '113' }] },
+  }))
+  await page.addInitScript(() => localStorage.setItem('webmaclock.settings', JSON.stringify({ v: 1, data: {
+    alarmEnabled: true, alarmHour: 13, live: true, zip: '00901',
+    complications: { 'top-left': 'temperature', 'top-right': 'temperature', 'bottom-left': 'date', 'bottom-right': 'weather' },
+  } })))
+  await page.clock.setFixedTime(new Date('2026-12-05T02:03:02Z'))
+  await page.goto('/')
+  await expect(page.getByTestId('readable-temperature')).toHaveText('-130°F')
+  await expect(page.getByTestId('readable-weather')).toHaveText('Weather: Sunny / clear')
+  const at = (position: string) => page.locator(`[data-complication-corner="${position}"]`)
+  const weather = at('bottom-right')
+  await expect(weather).toHaveAttribute('width', '88')
+  await expect(weather).toHaveAttribute('height', '56')
+  const slots = [at('top-left'), page.getByTestId('bell-slot'), at('top-right'),
+    at('bottom-left'), weather, page.getByTestId('time-slot')]
+  const [left, bell, right, date, icon, time] = await Promise.all(slots.map(x => x.locator('..').locator('path').boundingBox()))
+  if (!left || !bell || !right || !date || !icon || !time) throw Error('missing painted paths')
+  expect(left.x).toBeGreaterThan(0)
+  expect(left.x + left.width).toBeLessThan(bell.x)
+  expect(bell.x + bell.width).toBeLessThan(right.x)
+  expect(right.x + right.width).toBeLessThan(512)
+  expect(right.y + right.height).toBeLessThan(time.y)
+  expect(date.x + date.width).toBeLessThan(icon.x)
+  expect(icon.y).toBeGreaterThan(time.y + time.height)
+  expect(icon.x + icon.width).toBeLessThan(512)
+  expect(icon.y + icon.height).toBeLessThan(342)
+})
+
+test('clock selects seven distinct weather sprites from current conditions', async ({ page }, testInfo) => {
+  const cases = [
+    ['113', '0', '0', 'Sunny / clear'], ['176', '82', '40', 'Rainy'],
+    ['116', '60', '0', 'Partly cloudy'], ['116', '30', '0', 'Partly sunny'],
+    ['113', '0', '25', 'Windy'], ['248', '100', '0', 'Foggy'], ['371', '100', '0', 'Snow'],
+  ] as const
+  await page.setViewportSize({ width: 512, height: 342 })
+  await page.clock.setFixedTime(new Date('2026-12-05T02:03:02Z'))
+  await page.addInitScript(() => localStorage.setItem('webmaclock.settings', JSON.stringify({ v: 1, data: {
+    live: true, zip: '00901', complications: { 'top-left': 'weather', 'top-right': 'seconds' },
+  } })))
+  let index = 0
+  await page.route('https://wttr.in/**', route => {
+    const [weatherCode, cloudcover, windspeedMiles] = cases[index]
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' },
+      json: { current_condition: [{ temp_F: '83', weatherCode, cloudcover, windspeedMiles }] } })
+  })
+  const paths = new Set<string>()
+  for (const [i, [, , , label]] of cases.entries()) {
+    index = i
+    if (i === 0) await page.goto('/')
+    else await page.reload()
+    await expect(page.getByTestId('readable-weather')).toHaveText(`Weather: ${label}`)
+    const weather = page.getByTestId('weather-slot')
+    await expect(weather).toHaveAttribute('width', '88')
+    await expect(weather).toHaveAttribute('height', '56')
+    const d = await weather.locator('..').locator('path').getAttribute('d')
+    if (!d) throw Error(`missing artwork: ${label}`)
+    paths.add(d)
+    if (process.env.PW_WEATHER_ART === '1') await page.screenshot({ path: testInfo.outputPath(`sprite-${i}.png`) })
+  }
+  expect(paths.size).toBe(cases.length)
+})

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { clockText, layout, palette, smallWidth, stringWidth } from '../lib/clock'
 import { colonBitmap, digits, faceBitmap, smallBell, smallDegree, smallDigits, smallDot, smallDash, smallLetters } from '../lib/glyphs'
-import type { Settings } from '../lib/settings'
+import type { Complication, Corner, Settings } from '../lib/settings'
+import { WEATHER_LABELS, type WeatherKind } from '../lib/weather'
+import { WEATHER_GLYPHS } from '../lib/weather-glyphs'
 
 function pixels(rows: readonly number[], columns: number, pitch: number, x = 0, y = 0) {
   let d = ''
@@ -27,11 +29,11 @@ function small(value: string, pitch: number, x = 0, y = 0) {
   return d
 }
 
-function Slot({ id, x, y, width, height, d, scale = 1 }: {
-  id: string; x: number; y: number; width: number; height: number; d: string; scale?: number;
+function Slot({ id, position, x, y, width, height, d, scale = 1 }: {
+  id: string; position?: Corner; x: number; y: number; width: number; height: number; d: string; scale?: number;
 }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
-    <rect data-testid={id} width={width} height={height} fill="transparent" />
+    <rect data-testid={id} data-complication-corner={position} width={width} height={height} fill="transparent" />
     <path d={d} />
   </g>
 }
@@ -92,8 +94,8 @@ export function useClock() {
   return now
 }
 
-export function ClockFace({ now, settings, happy, temperature }: {
-  now: Date | null; settings: Settings; happy: boolean; temperature: string;
+export function ClockFace({ now, settings, happy, temperature, weather }: {
+  now: Date | null; settings: Settings; happy: boolean; temperature: string; weather: WeatherKind | null;
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<[number, number]>([0, 0])
@@ -107,6 +109,7 @@ export function ClockFace({ now, settings, happy, temperature }: {
   const paint = now ? palette(now, settings) : null
   const text = now ? clockText(now, settings) : null
   const l = w > 0 && h > 0 ? layout(w, h, !settings.hour24) : null
+  const selected = Object.values(settings.complications)
   const corner = 'M0 0h8v1H6v1H4v1H3v1H2v2H1v2H0Z'
   let art = null
   if (text && l && paint) {
@@ -120,22 +123,37 @@ export function ClockFace({ now, settings, happy, temperature }: {
         [start, start + stride, minuteX, minuteX + stride][i])).join('')
       + (text.blink ? pixels(colonBitmap, 3, p, colonX) : '')
       + (text.meridiem ? small(text.meridiem[0], p, 0, 2 * p - 4) + small('M', p, 0, 9 * p + 4) : '')
-    const tempWidth = stringWidth(temperature, p), secWidth = 11 * p, dateWidth = stringWidth(text.date, p)
-    const secLeft = width - 20 - secWidth
-    const bellPreferred = (width + timeWidth) / 2 - 5 * p
-    const bellLeft = bellPreferred > 20 + tempWidth && (!settings.seconds || bellPreferred + 6 * p < secLeft)
-      ? bellPreferred : (20 + tempWidth + (settings.seconds ? secLeft : width - 20) - 5 * p) / 2
-    const yBottom = height - 20 - 7 * p
+    const slotHeight = 7 * p
+    const ink: Record<Complication, { id: string; width: number; d: string } | null> = {
+      none: null,
+      temperature: { id: 'temp-slot', width: stringWidth(temperature, p), d: small(temperature, p) },
+      weather: weather ? { id: 'weather-slot', width: 11 * p, d: pixels(WEATHER_GLYPHS[weather], 11, p) } : null,
+      seconds: { id: 'seconds-slot', width: 11 * p, d: small(text.second, p) },
+      day: { id: 'day-slot', width: stringWidth(text.day, p), d: small(text.day, p) },
+      date: { id: 'date-slot', width: stringWidth(text.date, p), d: small(text.date, p) },
+    }
+    function row(leftCorner: Corner, rightCorner: Corner, topRow: boolean, bell: boolean) {
+      const a = ink[settings.complications[leftCorner]], b = ink[settings.complications[rightCorner]]
+      const leftWidth = a?.width ?? 0, rightWidth = b?.width ?? 0
+      const mark = bell ? 5 * p : 0
+      const inset = 20
+      const ratio = Math.min(1, (width - 2 * inset - (bell ? mark + 2 * p : p)) / (leftWidth + rightWidth || 1))
+      const y = topRow ? 34 : height - inset - slotHeight * ratio
+      const rightX = width - inset - rightWidth * ratio
+      const bellX = Math.min(rightX - p - mark, Math.max(inset + leftWidth * ratio + p, (width + timeWidth) / 2 - mark))
+      return <>
+        {a && <Slot {...a} position={leftCorner} x={inset} y={y} height={slotHeight} scale={ratio} />}
+        {b && <Slot {...b} position={rightCorner} x={rightX} y={y} height={slotHeight} scale={ratio} />}
+        {bell && <Slot id="bell-slot" x={bellX} y={y} width={mark} height={slotHeight} d={pixels(smallBell, 5, p)} />}
+      </>
+    }
     const group = `scale(${scale}) translate(${paint.shift[0]} ${paint.shift[1]})`
     art = <svg data-testid="clock-svg" aria-hidden="true" viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" shapeRendering="crispEdges">
       <g transform={group} fill="currentColor">
         {happy ? <HappyMac x={(width - 288) / 2} y={(height - 288) / 2} /> : <>
-          <Slot id="temp-slot" x={20} y={34} width={tempWidth} height={7 * p} d={small(temperature, p)} />
-          {settings.seconds && <Slot id="seconds-slot" x={secLeft} y={34} width={secWidth} height={7 * p} d={small(text.second, p)} />}
-          {settings.alarmEnabled && <Slot id="bell-slot" x={bellLeft} y={34} width={5 * p} height={7 * p} d={pixels(smallBell, 5, p)} />}
+          {row('top-left', 'top-right', true, settings.alarmEnabled)}
           <Slot id="time-slot" x={left} y={top} width={timeWidth} height={18 * p} d={timePath} scale={timeScale} />
-          <Slot id="day-slot" x={20} y={yBottom} width={stringWidth(text.day, p)} height={7 * p} d={small(text.day, p)} />
-          <Slot id="date-slot" x={width - 20 - dateWidth} y={yBottom} width={dateWidth} height={7 * p} d={small(text.date, p)} />
+          {row('bottom-left', 'bottom-right', false, false)}
         </>}
       </g>
     </svg>
@@ -146,8 +164,11 @@ export function ClockFace({ now, settings, happy, temperature }: {
     )}
     <div className="clock-frame" ref={frame}>{art}</div>
     {happy ? <span className="sr-only">Happy Mac</span> : text && now && <div className="sr-only">
-      <time dateTime={now.toISOString()} data-testid="readable-time">{`${text.hour.trim()}:${text.minute}${settings.seconds ? `:${text.second}` : ''}${text.meridiem ? ` ${text.meridiem}` : ''}`}</time>
-      <span> {text.day} {text.date}. Temperature: <span data-testid="readable-temperature">{temperature}</span>.</span>
+      <time dateTime={now.toISOString()} data-testid="readable-time">{`${text.hour.trim()}:${text.minute}${selected.includes('seconds') ? `:${text.second}` : ''}${text.meridiem ? ` ${text.meridiem}` : ''}`}</time>
+      {selected.includes('day') && <span> <span data-testid="readable-day">{text.day}</span>.</span>}
+      {selected.includes('date') && <span> <span data-testid="readable-date">{text.date}</span>.</span>}
+      {selected.includes('temperature') && <span> Temperature: <span data-testid="readable-temperature">{temperature}</span>.</span>}
+      {selected.includes('weather') && weather && <span data-testid="readable-weather">Weather: {WEATHER_LABELS[weather]}</span>}
       {settings.alarmEnabled && <span> Alarm enabled.</span>}
     </div>}
   </div>

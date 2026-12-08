@@ -13,6 +13,8 @@ async function chooseOption(page: Page, trigger: Locator, name: string) {
   await page.getByRole('option', { name, exact: true }).click()
 }
 
+const cornerPicker = (dialog: Locator, corner: string) => dialog.getByRole('combobox', { name: corner, exact: true })
+
 test('menu and About show exactly two icon actions and a dismissible modal', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -28,7 +30,8 @@ test('menu and About show exactly two icon actions and a dismissible modal', asy
   const credits = about.getByRole('group', { name: 'Credits' })
   await expect(credits.getByRole('listitem').first()).toHaveText('Original BigMaclock - Retro-Theory')
   await expect(credits.getByRole('link', { name: 'Jeff Geerling' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=oW-Hp8-DAB0')
-  const lastCredit = credits.getByRole('link', { name: 'Open-Meteo' })
+  const lastCredit = credits.getByRole('link', { name: 'wttr.in' })
+  await expect(lastCredit).toHaveAttribute('href', 'https://wttr.in/')
   await expect.poll(() => lastCredit.evaluate(el => {
     const { x, y, height } = el.getBoundingClientRect()
     return el.contains(document.elementFromPoint(x + 2, y + height / 2))
@@ -162,7 +165,7 @@ test('Configuration saves every display choice, discards Cancel and Escape, and 
   await expect(dialog.getByRole('radio', { name: 'MM.DD' })).toBeChecked()
   await dialog.getByRole('radio', { name: '24 Hour' }).check()
   await dialog.getByRole('radio', { name: 'DD.MM' }).check()
-  await dialog.getByRole('checkbox', { name: 'Show seconds' }).check()
+  await chooseOption(page, cornerPicker(dialog, 'Top right'), 'Seconds')
   await dialog.getByRole('checkbox', { name: 'Gray background' }).check()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByTestId('seconds-slot')).toHaveCount(0)
@@ -176,7 +179,7 @@ test('Configuration saves every display choice, discards Cancel and Escape, and 
   await expect(dialog.getByRole('checkbox', { name: 'Invert display' })).not.toBeChecked()
   await dialog.getByRole('radio', { name: '24 Hour' }).check()
   await dialog.getByRole('radio', { name: 'DD.MM' }).check()
-  await dialog.getByRole('checkbox', { name: 'Show seconds' }).check()
+  await chooseOption(page, cornerPicker(dialog, 'Top right'), 'Seconds')
   await dialog.getByRole('checkbox', { name: 'Gray background' }).check()
   await dialog.getByRole('checkbox', { name: 'Invert display' }).check()
   await dialog.getByRole('checkbox', { name: 'Amber Type' }).check()
@@ -211,13 +214,13 @@ test('Configuration does not apply unsaved changes when browser writes fail', as
   await page.goto('/')
   await expect(page.getByTestId('time-slot')).toBeVisible()
   const dialog = await openConfiguration(page)
-  await dialog.getByRole('checkbox', { name: 'Show seconds' }).check()
+  await chooseOption(page, cornerPicker(dialog, 'Top right'), 'Seconds')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog.getByRole('alert')).toHaveText('Browser storage is unavailable. Changes were not saved.')
-  await expect(dialog.getByRole('checkbox', { name: 'Show seconds' })).toBeChecked()
+  await expect(cornerPicker(dialog, 'Top right')).toHaveText('Seconds')
   await expect(page.getByTestId('seconds-slot')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect((await openConfiguration(page)).getByRole('checkbox', { name: 'Show seconds' })).not.toBeChecked()
+  await expect(cornerPicker(await openConfiguration(page), 'Top right')).toHaveText('-')
 })
 
 test('dialog actions remain visible on a short viewport without scrolling first', async ({ page }) => {
@@ -325,20 +328,25 @@ test('Configuration applies scheduled shift to the face, but not the outer corne
   expect(await page.locator('.clock-corner').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))).toEqual(corners)
 })
 
+const wttrRoute = 'https://wttr.in/**'
+const sanJuanWeather = 'https://wttr.in/18.4663,-66.1057?format=j1'
+const jasperWeather = 'https://wttr.in/36.0038,-93.2048?format=j1'
+const wttrJson = (temp: number, weatherCode = '113', cloudcover = '0', windspeedMiles = '0') =>
+  ({ current_condition: [{ temp_F: String(temp), weatherCode, cloudcover, windspeedMiles }] })
+
 test('live weather opts in, validates ZIP, replaces an in-flight reading, and preserves ZIP on disable', async ({ page }) => {
   const requests: string[] = []
   page.on('request', request => {
     const url = request.url()
-    if (url.includes('/zipdata/') || url.includes('api.open-meteo.com/')) requests.push(url)
+    if (url.includes('/zipdata/') || url.startsWith('https://wttr.in/')) requests.push(url)
   })
   let releaseOld!: () => void
   const oldGate = new Promise<void>(done => { releaseOld = done })
   let oldSeen = false
-  await page.route('https://api.open-meteo.com/**', async route => {
-    const query = new URL(route.request().url()).searchParams
-    const old = query.get('latitude') === '18.4663'
+  await page.route(wttrRoute, async route => {
+    const old = route.request().url() === sanJuanWeather
     if (old) { oldSeen = true; await oldGate }
-    const json = { current: { temperature_2m: old ? 99 : 80.5 }, current_units: { temperature_2m: '°F' } }
+    const json = wttrJson(old ? 99 : 80.5, old ? '113' : '176')
     await route.fulfill({ json, headers: { 'access-control-allow-origin': '*' } }).catch(() => { if (!old) throw Error('mock fulfillment failed') })
   })
   try {
@@ -358,8 +366,7 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
     await expect(dialog.getByRole('alert')).toHaveText('ZIP not found.')
     await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
     await expect(dialog.getByRole('status').filter({ hasText: 'San Juan, PR' })).toBeVisible()
-    expect(requests).not.toEqual([])
-    expect(requests.every(url => !url.includes('open-meteo.com'))).toBe(true)
+    expect(requests.every(url => !url.startsWith('https://wttr.in/'))).toBe(true)
     await save()
     await expect(reading).toHaveText('--')
     await expect.poll(() => oldSeen).toBe(true)
@@ -368,6 +375,7 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
     await expect(dialog.getByRole('status').filter({ hasText: 'Jasper, AR' })).toBeVisible()
     await save()
     await expect(reading).toHaveText('81°F')
+    expect(requests.filter(url => url.startsWith('https://wttr.in/'))).toEqual([sanJuanWeather, jasperWeather])
     releaseOld()
     await expect(reading).toHaveText('81°F')
     dialog = await openConfiguration(page)
@@ -419,10 +427,9 @@ test('weather fields fit side by side and Select handles keyboard dismissal in C
 
 test('live weather units persist and reformat the reading without another request', async ({ page }) => {
   const requests: string[] = []
-  await page.route('https://api.open-meteo.com/**', async route => {
+  await page.route(wttrRoute, async route => {
     requests.push(route.request().url())
-    await route.fulfill({ headers: { 'access-control-allow-origin': '*' },
-      json: { current: { temperature_2m: 32.8 }, current_units: { temperature_2m: '°F' } } })
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: wttrJson(32.8) })
   })
   await page.goto('/')
   const reading = page.getByTestId('readable-temperature')
@@ -446,7 +453,7 @@ test('live weather units persist and reformat the reading without another reques
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(reading).toHaveText('0°C')
   expect(requests).toHaveLength(1)
-  expect(new URL(requests[0]).searchParams.get('temperature_unit')).toBe('fahrenheit')
+  expect(requests[0]).toBe(sanJuanWeather)
   await page.reload()
   await expect(reading).toHaveText('0°C')
   dialog = await openConfiguration(page)
@@ -463,10 +470,10 @@ test('live weather units persist and reformat the reading without another reques
 })
 
 test('live weather drops the previous ZIP reading when the new ZIP request fails', async ({ page }) => {
-  await page.route('https://api.open-meteo.com/**', async route => {
-    const oldZip = new URL(route.request().url()).searchParams.get('latitude') === '18.4663'
+  await page.route(wttrRoute, async route => {
+    const oldZip = route.request().url() === sanJuanWeather
     await route.fulfill({ status: oldZip ? 200 : 503, headers: { 'access-control-allow-origin': '*' },
-      json: oldZip ? { current: { temperature_2m: 82 }, current_units: { temperature_2m: '°F' } } : { error: true } })
+      json: oldZip ? wttrJson(82) : { error: true } })
   })
   await page.goto('/')
   const reading = page.getByTestId('readable-temperature')
@@ -480,7 +487,7 @@ test('live weather drops the previous ZIP reading when the new ZIP request fails
   dialog = await openConfiguration(page)
   await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('72641')
   await expect(dialog.getByText('Jasper, AR', { exact: true })).toBeVisible()
-  const failure = page.waitForResponse(response => response.url().startsWith('https://api.open-meteo.com/') && response.status() === 503)
+  const failure = page.waitForResponse(response => response.url() === jasperWeather && response.status() === 503)
   await dialog.getByRole('button', { name: 'Save' }).click()
   await failure
   await expect(reading).toHaveText('--')
@@ -520,4 +527,119 @@ test('alarm rings visibly once per matching minute, persists settings, and dismi
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByTestId('readable-time')).toHaveText('8:05 AM')
   await expect(dismiss).toHaveCount(0)
+})
+
+test('corner box supports keyboard, independent selections, Cancel and saved empty corners', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 620 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  let dialog = await openConfiguration(page)
+  const box = () => dialog.getByRole('group', { name: 'Clock corner complications' })
+  const names = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
+  const picks = () => names.map(name => cornerPicker(box(), name))
+  await expect(box().getByRole('combobox')).toHaveText(['Temperature', '-', 'Day', 'Date'])
+  const [tl, tr, bl, br] = await Promise.all(picks().map(pick => pick.boundingBox()))
+  if (!tl || !tr || !bl || !br) throw Error('missing corner box geometry')
+  expect(tl.y).toBeCloseTo(tr.y, 0)
+  expect(bl.y).toBeCloseTo(br.y, 0)
+  expect(tl.x + tl.width).toBeLessThan(tr.x)
+  expect(bl.x + bl.width).toBeLessThan(br.x)
+  expect(bl.y).toBeGreaterThan(tl.y + tl.height)
+  expect(br.x + br.width).toBeLessThan(320)
+  const tempLabel = picks()[0].locator('[data-slot="select-value"]')
+  expect(await tempLabel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await picks()[0].press('ArrowDown')
+  await expect(page.getByRole('option')).toHaveText(['-', 'Temperature', 'Weather', 'Seconds', 'Day', 'Date'])
+  await page.keyboard.press('Escape')
+  await expect(picks()[0]).toBeFocused()
+  await expect(dialog).toBeVisible()
+  await chooseOption(page, picks()[0], 'Weather')
+  await expect(page.getByTestId('temp-slot')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  dialog = await openConfiguration(page)
+  await expect(picks()[0]).toHaveText('Temperature')
+  for (const index of [0, 2, 3]) await chooseOption(page, picks()[index], '-')
+  const save = dialog.getByRole('button', { name: 'Save' })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await save.click()
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  await expect(page.locator('[data-complication-corner]')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  await expect(page.locator('[data-complication-corner]')).toHaveCount(0)
+  dialog = await openConfiguration(page)
+  await expect(box().getByRole('combobox')).toHaveText(['-', '-', '-', '-'])
+})
+
+test('weather demand shares a reading across corners, stays blank until known, and stops polling when unused', async ({ page }) => {
+  let requests = 0
+  await page.clock.install()
+  await page.addInitScript(() => {
+    const original = window.fetch
+    window.fetch = (input, init) => {
+      if (String(input).startsWith('https://wttr.in/')) {
+        const data = document.documentElement.dataset
+        data.weatherFetches = String(Number(data.weatherFetches ?? '0') + 1)
+      }
+      return original.call(window, input, init)
+    }
+  })
+  await page.route(wttrRoute, route => {
+    ++requests
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' },
+      json: wttrJson(83, requests === 1 ? '999' : '176', '82', '31') })
+  })
+  await page.goto('/')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  let dialog = await openConfiguration(page)
+  await chooseOption(page, cornerPicker(dialog, 'Top right'), 'Weather')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  expect(requests).toBe(0)
+
+  dialog = await openConfiguration(page)
+  await dialog.getByRole('checkbox', { name: 'Live weather' }).check()
+  await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
+  await expect(dialog.getByText('San Juan, PR', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('readable-temperature')).toHaveText('83°F')
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  await expect(page.getByTestId('readable-weather')).toHaveCount(0)
+
+  dialog = await openConfiguration(page)
+  await chooseOption(page, cornerPicker(dialog, 'Bottom left'), 'Weather')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(requests).toBe(1)
+  await page.clock.fastForward(901000)
+  await expect(page.getByTestId('weather-slot')).toHaveCount(2)
+  await expect(page.getByTestId('readable-weather')).toHaveText('Weather: Rainy')
+  expect(requests).toBe(2)
+  const scene = page.getByTestId('clock-face')
+  await page.keyboard.press('a')
+  await expect(scene).toHaveAttribute('data-palette', 'amber')
+  await expect(page.getByTestId('weather-slot').first().locator('..').locator('path')).toHaveCSS('fill', 'rgb(232, 154, 35)')
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('happy-slot')).toBeVisible()
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  await expect(page.getByTestId('readable-weather')).toHaveCount(0)
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('weather-slot')).toHaveCount(2)
+  expect(requests).toBe(2)
+
+  dialog = await openConfiguration(page)
+  for (const corner of ['Top left', 'Top right', 'Bottom left']) await chooseOption(page, cornerPicker(dialog, corner), '-')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('weather-slot')).toHaveCount(0)
+  await page.clock.fastForward(901000)
+  expect(await page.locator('html').getAttribute('data-weather-fetches')).toBe('2')
+  expect(requests).toBe(2)
+
+  dialog = await openConfiguration(page)
+  await expect(dialog.getByRole('checkbox', { name: 'Live weather' })).toBeChecked()
+  await chooseOption(page, cornerPicker(dialog, 'Bottom right'), 'Weather')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('readable-weather')).toHaveText('Weather: Rainy')
+  expect(requests).toBe(3)
 })
