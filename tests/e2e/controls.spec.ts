@@ -325,20 +325,25 @@ test('Configuration applies scheduled shift to the face, but not the outer corne
   expect(await page.locator('.clock-corner').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))).toEqual(corners)
 })
 
+const wttrRoute = 'https://wttr.in/**'
+const sanJuanWeather = 'https://wttr.in/18.4663,-66.1057?format=j1'
+const jasperWeather = 'https://wttr.in/36.0038,-93.2048?format=j1'
+const wttrJson = (temp: number, weatherCode = '113', cloudcover = '0', windspeedMiles = '0') =>
+  ({ current_condition: [{ temp_F: String(temp), weatherCode, cloudcover, windspeedMiles }] })
+
 test('live weather opts in, validates ZIP, replaces an in-flight reading, and preserves ZIP on disable', async ({ page }) => {
   const requests: string[] = []
   page.on('request', request => {
     const url = request.url()
-    if (url.includes('/zipdata/') || url.includes('api.open-meteo.com/')) requests.push(url)
+    if (url.includes('/zipdata/') || url.startsWith('https://wttr.in/')) requests.push(url)
   })
   let releaseOld!: () => void
   const oldGate = new Promise<void>(done => { releaseOld = done })
   let oldSeen = false
-  await page.route('https://api.open-meteo.com/**', async route => {
-    const query = new URL(route.request().url()).searchParams
-    const old = query.get('latitude') === '18.4663'
+  await page.route(wttrRoute, async route => {
+    const old = route.request().url() === sanJuanWeather
     if (old) { oldSeen = true; await oldGate }
-    const json = { current: { temperature_2m: old ? 99 : 80.5 }, current_units: { temperature_2m: '°F' } }
+    const json = wttrJson(old ? 99 : 80.5, old ? '113' : '176')
     await route.fulfill({ json, headers: { 'access-control-allow-origin': '*' } }).catch(() => { if (!old) throw Error('mock fulfillment failed') })
   })
   try {
@@ -358,8 +363,7 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
     await expect(dialog.getByRole('alert')).toHaveText('ZIP not found.')
     await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('00901')
     await expect(dialog.getByRole('status').filter({ hasText: 'San Juan, PR' })).toBeVisible()
-    expect(requests).not.toEqual([])
-    expect(requests.every(url => !url.includes('open-meteo.com'))).toBe(true)
+    expect(requests.every(url => !url.startsWith('https://wttr.in/'))).toBe(true)
     await save()
     await expect(reading).toHaveText('--')
     await expect.poll(() => oldSeen).toBe(true)
@@ -368,6 +372,7 @@ test('live weather opts in, validates ZIP, replaces an in-flight reading, and pr
     await expect(dialog.getByRole('status').filter({ hasText: 'Jasper, AR' })).toBeVisible()
     await save()
     await expect(reading).toHaveText('81°F')
+    expect(requests.filter(url => url.startsWith('https://wttr.in/'))).toEqual([sanJuanWeather, jasperWeather])
     releaseOld()
     await expect(reading).toHaveText('81°F')
     dialog = await openConfiguration(page)
@@ -419,10 +424,9 @@ test('weather fields fit side by side and Select handles keyboard dismissal in C
 
 test('live weather units persist and reformat the reading without another request', async ({ page }) => {
   const requests: string[] = []
-  await page.route('https://api.open-meteo.com/**', async route => {
+  await page.route(wttrRoute, async route => {
     requests.push(route.request().url())
-    await route.fulfill({ headers: { 'access-control-allow-origin': '*' },
-      json: { current: { temperature_2m: 32.8 }, current_units: { temperature_2m: '°F' } } })
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: wttrJson(32.8) })
   })
   await page.goto('/')
   const reading = page.getByTestId('readable-temperature')
@@ -446,7 +450,7 @@ test('live weather units persist and reformat the reading without another reques
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(reading).toHaveText('0°C')
   expect(requests).toHaveLength(1)
-  expect(new URL(requests[0]).searchParams.get('temperature_unit')).toBe('fahrenheit')
+  expect(requests[0]).toBe(sanJuanWeather)
   await page.reload()
   await expect(reading).toHaveText('0°C')
   dialog = await openConfiguration(page)
@@ -463,10 +467,10 @@ test('live weather units persist and reformat the reading without another reques
 })
 
 test('live weather drops the previous ZIP reading when the new ZIP request fails', async ({ page }) => {
-  await page.route('https://api.open-meteo.com/**', async route => {
-    const oldZip = new URL(route.request().url()).searchParams.get('latitude') === '18.4663'
+  await page.route(wttrRoute, async route => {
+    const oldZip = route.request().url() === sanJuanWeather
     await route.fulfill({ status: oldZip ? 200 : 503, headers: { 'access-control-allow-origin': '*' },
-      json: oldZip ? { current: { temperature_2m: 82 }, current_units: { temperature_2m: '°F' } } : { error: true } })
+      json: oldZip ? wttrJson(82) : { error: true } })
   })
   await page.goto('/')
   const reading = page.getByTestId('readable-temperature')
@@ -480,7 +484,7 @@ test('live weather drops the previous ZIP reading when the new ZIP request fails
   dialog = await openConfiguration(page)
   await dialog.getByRole('textbox', { name: 'Weather ZIP' }).fill('72641')
   await expect(dialog.getByText('Jasper, AR', { exact: true })).toBeVisible()
-  const failure = page.waitForResponse(response => response.url().startsWith('https://api.open-meteo.com/') && response.status() === 503)
+  const failure = page.waitForResponse(response => response.url() === jasperWeather && response.status() === 503)
   await dialog.getByRole('button', { name: 'Save' }).click()
   await failure
   await expect(reading).toHaveText('--')
