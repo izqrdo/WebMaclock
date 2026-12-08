@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type Settings, type Sound } from '@/lib/settings'
+import { COMPLICATIONS, CORNERS, FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type Complication, type Corner, type Settings, type Sound } from '@/lib/settings'
 import { lookupZip } from '@/lib/zip'
 
 function Check({ id, label, value, onChange }: { id: string; label: string; value: boolean; onChange: (value: boolean) => void }) {
@@ -38,6 +38,12 @@ function AlarmField({ name, limit, value, set, error, inputRef }: {
 
 type ZipPreview = { zip: string; kind: 'found' | 'unknown' | 'error'; label?: string }
 type Failure = { field: 'hour' | 'minute' | 'zip' | 'storage'; message: string }
+const cornerNames: Record<Corner, string> = {
+  'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right',
+}
+const complicationNames: Record<Complication, string> = {
+  none: '-', temperature: 'Temperature', weather: 'Weather', seconds: 'Seconds', day: 'Day', date: 'Date',
+}
 
 export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
   prefs: Settings; happy: boolean; audioReady: boolean;
@@ -127,9 +133,6 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
           <Check id="inverse" label="Invert display" value={draft.inverted} onChange={value => change('inverted', value)} />
           <Check id="gray" label="Gray background" value={draft.gray} onChange={value => change('gray', value)} />
-          <Check id="seconds" label="Show seconds" value={draft.complications['top-right'] === 'seconds'} onChange={value => {
-            change('complications', { ...draft.complications, 'top-right': value ? 'seconds' : 'none' })
-          }} />
           <Check id="amber" label="Amber Type" value={draft.amber} onChange={value => change('amber', value)} />
           <Check id="happy" label="Happy Mac" value={face} onChange={setFace} />
           <Check id="rounded-corners" label="Rounded corners" value={draft.roundedCorners} onChange={value => change('roundedCorners', value)} />
@@ -143,6 +146,28 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
             <SelectContent>{FLIPS.map(value => <SelectItem key={value} value={String(value)}>{value ? `${value} min` : 'Never'}</SelectItem>)}</SelectContent>
           </Select>
         </div>
+        <fieldset className="min-w-0 rounded-lg border border-border px-2 pb-2 pt-1">
+          <legend className="px-1 text-sm font-medium">Clock corner complications</legend>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-6">
+            {CORNERS.map(corner => {
+              const id = `complication-${corner}`
+              const labelId = `${id}-label`
+              return <div key={corner} className="min-w-0 space-y-1">
+                <Label id={labelId} htmlFor={id} className="text-xs">{cornerNames[corner]}</Label>
+                <Select value={draft.complications[corner]} onValueChange={value => {
+                  const choice = COMPLICATIONS.find(option => option === value)
+                  if (choice !== undefined) change('complications', { ...draft.complications, [corner]: choice })
+                }}>
+                  <SelectTrigger id={id} aria-labelledby={labelId} className="w-full min-w-0 gap-1 px-1.5 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent align={corner.endsWith('right') ? 'end' : 'start'}>
+                    {COMPLICATIONS.map(choice => <SelectItem key={choice} value={choice}>{complicationNames[choice]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Choose - for an empty corner. Weather needs Live weather. Complications are hidden on Happy Mac.</p>
+        </fieldset>
       </fieldset>
       <fieldset className="space-y-3 border-t pt-2">
         <legend className="pr-2 font-semibold">Weather</legend>
