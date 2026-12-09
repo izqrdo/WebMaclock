@@ -139,8 +139,8 @@ export function ClockFace({ now, settings, happy, temperature, weather }: {
       const inset = 20
       const ratio = Math.min(1, (width - 2 * inset - (bell ? mark + 2 * p : p)) / (leftWidth + rightWidth || 1))
       const y = topRow ? 34 : height - inset - slotHeight * ratio
-      const rightX = width - inset - rightWidth * ratio
-      const bellX = Math.min(rightX - p - mark, Math.max(inset + leftWidth * ratio + p, (width + timeWidth) / 2 - mark))
+      const bellX = width - inset - mark
+      const rightX = bellX - (bell ? p : 0) - rightWidth * ratio
       return <>
         {a && <Slot {...a} position={leftCorner} x={inset} y={y} height={slotHeight} scale={ratio} />}
         {b && <Slot {...b} position={rightCorner} x={rightX} y={y} height={slotHeight} scale={ratio} />}

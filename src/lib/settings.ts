@@ -63,9 +63,17 @@ export function saveSettings(storage: Pick<Storage, 'setItem'>, data: Settings):
 }
 
 export const pad = (number: number) => String(number).padStart(2, '0')
-export function readAlarmField(value: string, limit: 24 | 60) {
-  return /^[0-9]{1,2}$/.test(value) && Number(value) < limit ? Number(value) : null
+export type AlarmFieldLimit = 12 | 24 | 60
+
+export function readAlarmField(value: string, limit: AlarmFieldLimit) {
+  const min = limit === 12 ? 1 : 0
+  const number = Number(value)
+  return /^[0-9]{1,2}$/.test(value) && number >= min && number < min + limit ? number : null
 }
-export function stepField(value: string, delta: -1 | 1, limit: 24 | 60) {
-  return pad(((readAlarmField(value, limit) ?? 0) + delta + limit) % limit)
+
+export function stepField(value: string, delta: -1 | 1, limit: AlarmFieldLimit) {
+  const min = limit === 12 ? 1 : 0
+  const current = readAlarmField(value, limit) ?? min
+  const next = min + (current - min + delta + limit) % limit
+  return limit === 12 ? String(next) : pad(next)
 }

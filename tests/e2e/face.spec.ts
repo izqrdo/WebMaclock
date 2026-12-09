@@ -126,14 +126,47 @@ test('clock reserves room for the bell and long pairs of pixel readouts', async 
   const [left, bell, right, date, icon, time] = await Promise.all(slots.map(x => x.locator('..').locator('path').boundingBox()))
   if (!left || !bell || !right || !date || !icon || !time) throw Error('missing painted paths')
   expect(left.x).toBeGreaterThan(0)
-  expect(left.x + left.width).toBeLessThan(bell.x)
-  expect(bell.x + bell.width).toBeLessThan(right.x)
-  expect(right.x + right.width).toBeLessThan(512)
-  expect(right.y + right.height).toBeLessThan(time.y)
+  expect(left.x + left.width).toBeLessThan(right.x)
+  expect(right.x + right.width).toBeLessThan(bell.x)
+  expect(bell.x + bell.width).toBeCloseTo(491, 0) // 512 canvas minus 20 inset minus 1 pixel padding.
+  expect(Math.max(right.y + right.height, bell.y + bell.height)).toBeLessThan(time.y)
   expect(date.x + date.width).toBeLessThan(icon.x)
   expect(icon.y).toBeGreaterThan(time.y + time.height)
   expect(icon.x + icon.width).toBeLessThan(512)
   expect(icon.y + icon.height).toBeLessThan(342)
+})
+
+test('bell stays at the right inset with an empty or unpainted corner', async ({ page }) => {
+  await page.setViewportSize({ width: 512, height: 342 })
+  await page.clock.setFixedTime(new Date('2026-12-05T02:03:02Z'))
+  await page.addInitScript(() => {
+    const query = new URLSearchParams(location.search)
+    localStorage.setItem('webmaclock.settings', JSON.stringify({ v: 1, data: {
+      alarmEnabled: !query.has('off'), alarmHour: 13,
+      complications: { 'top-right': query.has('weather') ? 'weather' : 'none' },
+    } }))
+  })
+  const bell = page.getByTestId('bell-slot')
+  const announcement = page.getByText('Alarm enabled.', { exact: true })
+  for (const url of ['/', '/?weather']) {
+    await page.goto(url)
+    await expect(bell).toBeVisible()
+    await expect(page.locator('[data-complication-corner="top-right"]')).toHaveCount(0)
+    await expect(announcement).toBeAttached()
+    const ink = await bell.locator('..').locator('path').boundingBox()
+    if (!ink) throw Error('missing bell ink')
+    expect(ink.x + ink.width).toBeCloseTo(491, 0)
+  }
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('happy-slot')).toBeVisible()
+  await expect(bell).toHaveCount(0)
+  await expect(announcement).toHaveCount(0)
+  await page.keyboard.press('h')
+  await expect(bell).toBeVisible()
+  await page.goto('/?off')
+  await expect(page.getByTestId('time-slot')).toBeVisible()
+  await expect(bell).toHaveCount(0)
+  await expect(announcement).toHaveCount(0)
 })
 
 test('clock selects seven distinct weather sprites from current conditions', async ({ page }, testInfo) => {

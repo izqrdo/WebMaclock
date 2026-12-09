@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { DEFAULTS, readSettings, saveSettings, stepField, STORAGE_KEY } from '../../src/lib/settings'
+import { DEFAULTS, readAlarmField, readSettings, saveSettings, stepField, STORAGE_KEY } from '../../src/lib/settings'
 
 it('settings defaults and round trip', () => {
   expect(DEFAULTS).toEqual({
@@ -34,6 +34,19 @@ it('settings steppers wrap without spilling into the other field', () => {
   expect(stepField('23', 1, 24)).toBe('00')
   expect(stepField('00', -1, 60)).toBe('59')
   expect(stepField('', 1, 60)).toBe('01')
+})
+
+it('12-hour alarm field accepts 1 through 12 and wraps without padding', () => {
+  for (const value of ['', '0', '00', '13', '1.5', '-1', 'AM']) {
+    expect(readAlarmField(value, 12)).toBeNull()
+  }
+  expect(readAlarmField('1', 12)).toBe(1)
+  expect(readAlarmField('08', 12)).toBe(8)
+  expect(readAlarmField('12', 12)).toBe(12)
+  expect(stepField('12', 1, 12)).toBe('1')
+  expect(stepField('1', -1, 12)).toBe('12')
+  expect(stepField('', 1, 12)).toBe('2')
+  expect(stepField('', -1, 12)).toBe('12')
 })
 
 it('migrates legacy seconds and preserves unrelated v1 preferences', () => {
