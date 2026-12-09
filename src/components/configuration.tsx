@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { COMPLICATIONS, CORNERS, FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type Complication, type Corner, type Settings, type Sound } from '@/lib/settings'
+import { COMPLICATIONS, CORNERS, FLIPS, SOUNDS, ZIP_PATTERN, pad, readAlarmField, stepField, type AlarmFieldLimit, type Complication, type Corner, type Settings, type Sound } from '@/lib/settings'
 import { lookupZip } from '@/lib/zip'
 
 function Check({ id, label, value, onChange }: { id: string; label: string; value: boolean; onChange: (value: boolean) => void }) {
@@ -16,7 +16,7 @@ function Check({ id, label, value, onChange }: { id: string; label: string; valu
 }
 
 function AlarmField({ name, limit, value, set, error, inputRef }: {
-  name: 'hour' | 'minute'; limit: 24 | 60; value: string; set: (value: string) => void;
+  name: 'hour' | 'minute'; limit: AlarmFieldLimit; value: string; set: (value: string) => void;
   error: boolean; inputRef: RefObject<HTMLInputElement | null>;
 }) {
   const id = `alarm-${name}`
@@ -45,6 +45,10 @@ const complicationNames: Record<Complication, string> = {
   none: '-', temperature: 'Temperature', weather: 'Weather', seconds: 'Seconds', day: 'Day', date: 'Date',
 }
 
+function formatAlarmHour(hour: number, hour24: boolean) {
+  return hour24 ? pad(hour) : String(hour % 12 || 12)
+}
+
 export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
   prefs: Settings; happy: boolean; audioReady: boolean;
   onPreview: (sound: Sound, allowActivation?: boolean) => void;
@@ -52,12 +56,14 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
 }) {
   const [draft, setDraft] = useState(prefs)
   const [face, setFace] = useState(happy)
-  const [hour, setHour] = useState(pad(prefs.alarmHour))
+  const [hour, setHour] = useState(() => formatAlarmHour(prefs.alarmHour, prefs.hour24))
   const [minute, setMinute] = useState(pad(prefs.alarmMinute))
   const [failure, setFailure] = useState<Failure | null>(null)
   const [preview, setPreview] = useState<ZipPreview | null>(null)
   const hourRef = useRef<HTMLInputElement>(null), minuteRef = useRef<HTMLInputElement>(null), zipRef = useRef<HTMLInputElement>(null)
   const { live, zip } = draft
+  const hourLimit = draft.hour24 ? 24 : 12
+  const meridiem = draft.alarmHour < 12 ? 'AM' : 'PM'
   const checked = preview?.zip === zip ? preview : null
 
   useEffect(() => {
@@ -73,17 +79,34 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
     setDraft(previous => ({ ...previous, [key]: value }))
     setFailure(null)
   }
+  function editHour(value: string) {
+    setHour(value)
+    const parsed = readAlarmField(value, hourLimit)
+    if (parsed === null) { setFailure(null); return }
+    change('alarmHour', draft.hour24 ? parsed : parsed % 12 + (meridiem === 'PM' ? 12 : 0))
+  }
+
+  function changeHourFormat(value: string) {
+    const hour24 = value === '24'
+    setHour(formatAlarmHour(draft.alarmHour, hour24))
+    change('hour24', hour24)
+  }
+
   const zipMessage = !ZIP_PATTERN.test(zip) ? 'Enter a five-digit ZIP code.'
     : checked?.kind === 'found' ? '' : checked?.kind === 'unknown' ? 'ZIP not found.'
     : checked?.kind === 'error' ? 'ZIP data unavailable. Re-enter the ZIP to retry.' : 'Checking ZIP…'
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const h = readAlarmField(hour, 24), m = readAlarmField(minute, 60)
-    if (h === null) { setFailure({ field: 'hour', message: 'Enter an hour from 00 to 23.' }); hourRef.current?.focus(); return }
+    const m = readAlarmField(minute, 60)
+    if (readAlarmField(hour, hourLimit) === null) {
+      setFailure({ field: 'hour', message: draft.hour24 ? 'Enter an hour from 00 to 23.' : 'Enter an hour from 1 to 12.' })
+      hourRef.current?.focus()
+      return
+    }
     if (m === null) { setFailure({ field: 'minute', message: 'Enter a minute from 00 to 59.' }); minuteRef.current?.focus(); return }
     if (live && checked?.kind !== 'found') { setFailure({ field: 'zip', message: zipMessage }); zipRef.current?.focus(); return }
-    if (!onSave({ ...draft, zip: live ? zip : prefs.zip, alarmHour: h, alarmMinute: m }, face)) {
+    if (!onSave({ ...draft, zip: live ? zip : prefs.zip, alarmMinute: m }, face)) {
       setFailure({ field: 'storage', message: 'Browser storage is unavailable. Changes were not saved.' })
     }
   }
@@ -94,23 +117,36 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
       <fieldset className="space-y-3">
         <legend className="mb-3 font-semibold">Alarm</legend>
         <Check id="alarm-enabled" label="Enable alarm" value={draft.alarmEnabled} onChange={value => change('alarmEnabled', value)} />
-        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
-          <AlarmField name="hour" limit={24} value={hour} set={value => { setHour(value); setFailure(null) }} error={failure?.field === 'hour'} inputRef={hourRef} />
+        <div className={`grid grid-cols-1 gap-3 min-[360px]:grid-cols-2${draft.hour24 ? '' : ' min-[440px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem]'}`}>
+          <AlarmField name="hour" limit={hourLimit} value={hour} set={editHour} error={failure?.field === 'hour'} inputRef={hourRef} />
           <AlarmField name="minute" limit={60} value={minute} set={value => { setMinute(value); setFailure(null) }} error={failure?.field === 'minute'} inputRef={minuteRef} />
+          {!draft.hour24 && <div className="min-w-0 space-y-2">
+            <Label htmlFor="alarm-meridiem">AM or PM</Label>
+            <Select value={meridiem} onValueChange={value => {
+              if ((value === 'AM' || value === 'PM') && value !== meridiem) {
+                change('alarmHour', draft.alarmHour + (value === 'PM' ? 12 : -12))
+              }
+            }}>
+              <SelectTrigger id="alarm-meridiem" className="w-full min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="AM">AM</SelectItem>
+                <SelectItem value="PM">PM</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>}
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-2"><Label htmlFor="alarm-sound">Alarm sound</Label>
-            <Select value={draft.sound} onValueChange={value => {
+        <div className="grid grid-cols-2 items-center gap-2 min-[400px]:grid-cols-[minmax(0,1fr)_auto]">
+          <Label htmlFor="alarm-sound" className="col-span-2">Alarm sound</Label>
+          <Select value={draft.sound} onValueChange={value => {
               const sound = SOUNDS.find(option => option === value)
               if (!sound) return
               change('sound', sound)
               onPreview(sound, false)
-            }}>
-              <SelectTrigger id="alarm-sound" className="min-w-36"><SelectValue /></SelectTrigger>
-              <SelectContent>{SOUNDS.map(sound => <SelectItem key={sound} value={sound}>{sound}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <Button type="button" variant="outline" onClick={() => onPreview(draft.sound)}>Preview / enable sound</Button>
+          }}>
+            <SelectTrigger id="alarm-sound" className="w-full min-w-0 max-[359px]:text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{SOUNDS.map(sound => <SelectItem key={sound} value={sound}>{sound}</SelectItem>)}</SelectContent>
+          </Select>
+          <Button type="button" variant="outline" className="h-auto min-h-8 min-w-0 whitespace-normal py-1 leading-tight" onClick={() => onPreview(draft.sound)}>Preview / enable sound</Button>
         </div>
         <p role="status" className="text-sm text-muted-foreground">{audioReady ? 'Sound ready for this page.' : 'Use Preview once per page load to enable sound. Keep this tab open and the device awake.'}</p>
       </fieldset>
@@ -118,7 +154,7 @@ export function Configuration({ prefs, happy, audioReady, onPreview, onSave }: {
         <legend className="pr-2 font-semibold">Display</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2"><p id="time-format" className="text-sm">Time format</p>
-            <RadioGroup aria-labelledby="time-format" className="grid-cols-2" value={draft.hour24 ? '24' : '12'} onValueChange={value => change('hour24', value === '24')}>
+            <RadioGroup aria-labelledby="time-format" className="grid-cols-2" value={draft.hour24 ? '24' : '12'} onValueChange={changeHourFormat}>
               <div className="flex items-center gap-2"><RadioGroupItem id="fmt12" value="12" /><Label htmlFor="fmt12">12 Hour</Label></div>
               <div className="flex items-center gap-2"><RadioGroupItem id="fmt24" value="24" /><Label htmlFor="fmt24">24 Hour</Label></div>
             </RadioGroup>
